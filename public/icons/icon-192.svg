@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="peak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <path d="M28 142 L78 54 L108 102 L128 74 L164 142 Z" fill="url(#peak)" opacity="0.9"/>
+  <path d="M78 54 L92 78 L78 72 L65 78 Z" fill="#f8fafc"/>
+  <path d="M128 74 L138 92 L128 87 L119 92 Z" fill="#f8fafc"/>
+  <text x="96" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#e2e8f0">SPITI ₹</text>
+</svg>

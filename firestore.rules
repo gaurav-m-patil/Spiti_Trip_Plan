@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Standardized Single-Collection Architecture: GP_SPT_expenses
+    match /GP_SPT_expenses/{docId} {
+      allow read: if isSignedIn();
+
+      allow create, update: if isSignedIn() && (
+        (
+          docId == 'trip_meta'
+          && request.resource.data.docType == 'meta'
+          && request.resource.data.members is list
+          && request.resource.data.members.size() >= 2
+          && request.resource.data.budgetPaise is int
+          && request.resource.data.budgetPaise >= 0
+        )
+        || (
+          docId.matches('^exp_[0-9]+_[a-z0-9]{4}$')
+          && request.resource.data.docType == 'expense'
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+        )
+        || (
+          docId.matches('^stl_[0-9]+_[a-z0-9]{4}$')
+          && request.resource.data.docType == 'settlement'
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+        )
+        || (
+          docId.matches('^kit_[0-9]+_[a-z0-9]{4}$')
+          && request.resource.data.docType == 'kitty'
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+        )
+        || (
+          docId.matches('^col_[0-9]+_[a-z0-9]{4}$')
+          && request.resource.data.docType == 'collection'
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+        )
+      );
+
+      allow delete: if isSignedIn()
+        && docId.matches('^(exp|stl|kit|col)_[0-9]+_[a-z0-9]{4}$');
+    }
+  }
+}

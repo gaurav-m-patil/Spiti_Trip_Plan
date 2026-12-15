@@ -1,0 +1,404 @@
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, PlusCircle, Receipt, RotateCcw, Scale, Wallet } from "lucide-react";
+import { AddExpenseTab } from "./components/AddExpenseTab";
+import { BalancesTab } from "./components/BalancesTab";
+import { Header } from "./components/Header";
+import { InsightsTab } from "./components/InsightsTab";
+import { LedgerTab } from "./components/LedgerTab";
+import { SettingsDrawer } from "./components/SettingsDrawer";
+import { TripPoolTab } from "./components/TripPoolTab";
+import { WhoAreYouModal } from "./components/WhoAreYouModal";
+import { DEFAULT_TRIP_META } from "./lib/constants";
+import { formatINR } from "./lib/currency";
+import {
+  addCollectionPayment,
+  addKittyContribution,
+  addSettlement,
+  makeDocId,
+  removeCollectionPayment,
+  removeExpense,
+  removeKittyContribution,
+  removeSettlement,
+  saveTripMeta,
+  subscribeTripStore,
+  upsertExpense,
+  type TripStoreSnapshot
+} from "./lib/firebase";
+import { computeMemberBalances, simplifyDebts } from "./lib/settlement";
+import type { ActiveTab, ExpenseDoc, PaymentMode, TripCollectionDoc, TripMetaDoc } from "./types/trip";
+
+const LS_USER_KEY = "spiti_current_user_v1";
+const LS_THEME_KEY = "spiti_theme_v1";
+
+export function App() {
+  const [store, setStore] = useState<TripStoreSnapshot>({
+    meta: DEFAULT_TRIP_META,
+    expenses: [],
+    settlements: [],
+    kitty: [],
+    collections: [],
+    syncStatus: "syncing",
+    pendingCount: 0,
+    quotaReads: 0,
+    quotaWrites: 0
+  });
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>("add");
+  const [currentUserId, setCurrentUserId] = useState<string>(() => {
+    return localStorage.getItem(LS_USER_KEY) || "";
+  });
+  const [showUserModal, setShowUserModal] = useState<boolean>(() => !localStorage.getItem(LS_USER_KEY));
+  const [showSettings, setShowSettings] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseDoc | null>(null);
+  const [undoExpense, setUndoExpense] = useState<ExpenseDoc | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    return (localStorage.getItem(LS_THEME_KEY) || "dark") === "dark";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) {
+      root.classList.add("dark");
+      root.classList.remove("light");
+    } else {
+      root.classList.add("light");
+      root.classList.remove("dark");
+    }
+    localStorage.setItem(LS_THEME_KEY, isDark ? "dark" : "light");
+  }, [isDark]);
+
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    let mounted = true;
+
+    subscribeTripStore((snap) => {
+      if (mounted) setStore(snap);
+    }).then((fn) => {
+      if (mounted) unsub = fn;
+      else fn();
+    });
+
+    const handleOnline = () => {
+      setStore((prev) => ({
+        ...prev,
+        syncStatus: prev.pendingCount > 0 ? "syncing" : "online-synced"
+      }));
+    };
+    const handleOffline = () => {
+      setStore((prev) => ({ ...prev, syncStatus: "offline-saved" }));
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      mounted = false;
+      unsub?.();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  const members = store.meta.members;
+  const activeMember = useMemo(
+    () => members.find((m) => m.id === currentUserId) ?? members[0],
+    [members, currentUserId]
+  );
+
+  // Memoized financial & settlement engine (0 Firestore reads on tab switch)
+  const balanceSummary = useMemo(
+    () => computeMemberBalances(members, store.expenses, store.settlements, store.kitty),
+    [members, store.expenses, store.settlements, store.kitty]
+  );
+
+  const simplifiedTransfers = useMemo(
+    () => simplifyDebts(balanceSummary.balances),
+    [balanceSummary.balances]
+  );
+
+  function showToast(msg: string) {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2600);
+  }
+
+  function handleSelectUser(memberId: string) {
+    setCurrentUserId(memberId);
+    localStorage.setItem(LS_USER_KEY, memberId);
+    setShowUserModal(false);
+  }
+
+  async function handleSaveExpense(
+    data: Omit<ExpenseDoc, "id" | "docType" | "createdAt" | "updatedAt">,
+    editId?: string
+  ) {
+    const now = new Date().toISOString();
+    const doc: ExpenseDoc = {
+      ...data,
+      id: editId ?? makeDocId("exp"),
+      docType: "expense",
+      createdAt: editingExpense?.createdAt ?? now,
+      updatedAt: now
+    };
+    await upsertExpense(doc);
+    setEditingExpense(null);
+    showToast(editId ? "Expense updated" : `Saved ${formatINR(doc.amountPaise)}`);
+    if (editId) setActiveTab("ledger");
+  }
+
+  async function handleDeleteExpense(exp: ExpenseDoc) {
+    await removeExpense(exp.id);
+    setUndoExpense(exp);
+    setTimeout(() => {
+      setUndoExpense((cur) => (cur?.id === exp.id ? null : cur));
+    }, 6000);
+  }
+
+  async function handleUndoDelete() {
+    if (!undoExpense) return;
+    const restored = undoExpense;
+    setUndoExpense(null);
+    await upsertExpense(restored);
+    showToast("Expense restored");
+  }
+
+  async function handleRecordSettlement(params: {
+    fromMemberId: string;
+    toMemberId: string;
+    amountPaise: number;
+    paymentMode: PaymentMode;
+    note?: string;
+  }) {
+    const now = new Date().toISOString();
+    await addSettlement({
+      id: makeDocId("stl"),
+      docType: "settlement",
+      ...params,
+      date: now.slice(0, 10),
+      createdAt: now,
+      updatedAt: now
+    });
+    showToast(`Recorded ${formatINR(params.amountPaise)} settlement`);
+  }
+
+  async function handleSaveMeta(nextMeta: TripMetaDoc) {
+    setStore((prev) => ({ ...prev, meta: nextMeta }));
+    await saveTripMeta(nextMeta);
+    showToast("Trip settings saved");
+  }
+
+  async function handleAddKitty(memberId: string, amountPaise: number, note?: string) {
+    const now = new Date().toISOString();
+    await addKittyContribution({
+      id: makeDocId("kit"),
+      docType: "kitty",
+      memberId,
+      amountPaise,
+      note,
+      date: now.slice(0, 10),
+      createdAt: now,
+      updatedAt: now
+    });
+    showToast(`Added ${formatINR(amountPaise)} to Kitty`);
+  }
+
+  async function handleAddCollection(params: {
+    memberId: string;
+    amountPaise: number;
+    paymentMode: PaymentMode;
+    note?: string;
+    date: string;
+  }) {
+    const now = new Date().toISOString();
+    const doc: TripCollectionDoc = {
+      id: makeDocId("col"),
+      docType: "collection",
+      ...params,
+      createdAt: now,
+      updatedAt: now
+    };
+    setStore((prev) => ({ ...prev, collections: [doc, ...prev.collections] }));
+    await addCollectionPayment(doc);
+    showToast(`Recorded ${formatINR(params.amountPaise)} part payment`);
+  }
+
+  async function handleDeleteCollection(id: string) {
+    setStore((prev) => ({
+      ...prev,
+      collections: prev.collections.filter((c) => c.id !== id)
+    }));
+    await removeCollectionPayment(id);
+    showToast("Installment removed");
+  }
+
+  const navItems: Array<{ id: ActiveTab; label: string; Icon: typeof PlusCircle }> = [
+    { id: "add", label: "Add", Icon: PlusCircle },
+    { id: "balances", label: "Balances", Icon: Scale },
+    { id: "pool", label: "Pool", Icon: Wallet },
+    { id: "ledger", label: "Ledger", Icon: Receipt },
+    { id: "insights", label: "Insights", Icon: BarChart3 }
+  ];
+
+  return (
+    <div
+      className={`min-h-screen transition-colors ${
+        isDark ? "bg-[#070b14] text-slate-100" : "bg-slate-50 text-slate-900"
+      }`}
+    >
+      <Header
+        tripName={store.meta.tripName}
+        currentUser={activeMember}
+        syncStatus={store.syncStatus}
+        pendingCount={store.pendingCount}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((d) => !d)}
+        onOpenUserSwitcher={() => setShowUserModal(true)}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+
+      <main className="mx-auto max-w-3xl px-3 pt-3 pb-24 sm:px-4">
+        {activeTab === "add" && (
+          <AddExpenseTab
+            members={members}
+            currentUserId={activeMember.id}
+            kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
+            editingExpense={editingExpense}
+            isDark={isDark}
+            onSave={handleSaveExpense}
+            onCancelEdit={() => setEditingExpense(null)}
+          />
+        )}
+
+        {activeTab === "balances" && (
+          <BalancesTab
+            members={members}
+            balances={balanceSummary.balances}
+            transfers={simplifiedTransfers}
+            settlements={store.settlements}
+            totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
+            kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
+            kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
+            isDark={isDark}
+            onRecordSettlement={handleRecordSettlement}
+            onDeleteSettlement={removeSettlement}
+          />
+        )}
+
+        {activeTab === "pool" && (
+          <TripPoolTab
+            meta={store.meta}
+            collections={store.collections}
+            isDark={isDark}
+            onSaveMeta={handleSaveMeta}
+            onAddCollection={handleAddCollection}
+            onDeleteCollection={handleDeleteCollection}
+          />
+        )}
+
+        {activeTab === "ledger" && (
+          <LedgerTab
+            members={members}
+            expenses={store.expenses}
+            isDark={isDark}
+            onEdit={(exp) => {
+              setEditingExpense(exp);
+              setActiveTab("add");
+            }}
+            onDelete={handleDeleteExpense}
+          />
+        )}
+
+        {activeTab === "insights" && (
+          <InsightsTab
+            members={members}
+            expenses={store.expenses}
+            balances={balanceSummary.balances}
+            totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
+            budgetPaise={store.meta.budgetPaise}
+            isDark={isDark}
+          />
+        )}
+      </main>
+
+      {/* Undo / Status Toast */}
+      {(undoExpense || toastMsg) && (
+        <div className="fixed bottom-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xl">
+          {undoExpense ? (
+            <>
+              <span>Deleted {undoExpense.title}</span>
+              <button
+                type="button"
+                onClick={handleUndoDelete}
+                className="inline-flex items-center gap-1 text-cyan-400 hover:underline"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Undo
+              </button>
+            </>
+          ) : (
+            <span>{toastMsg}</span>
+          )}
+        </div>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation */}
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-xl ${
+          isDark
+            ? "border-slate-800/80 bg-[#070b14]/90"
+            : "border-slate-200 bg-white/90"
+        }`}
+      >
+        <div className="mx-auto grid max-w-3xl grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+          {navItems.map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${
+                  active
+                    ? "text-cyan-400"
+                    : isDark
+                    ? "text-slate-400 hover:text-slate-200"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <WhoAreYouModal
+        open={showUserModal}
+        members={members}
+        currentUserId={activeMember.id}
+        isDark={isDark}
+        onSelect={handleSelectUser}
+        onClose={() => setShowUserModal(false)}
+        canDismiss={Boolean(currentUserId)}
+      />
+
+      <SettingsDrawer
+        open={showSettings}
+        meta={store.meta}
+        kitty={store.kitty}
+        kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
+        kittySpentPaise={balanceSummary.kittySpentPaise}
+        kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
+        quotaReads={store.quotaReads}
+        quotaWrites={store.quotaWrites}
+        isDark={isDark}
+        onClose={() => setShowSettings(false)}
+        onSaveMeta={handleSaveMeta}
+        onAddKitty={handleAddKitty}
+        onDeleteKitty={removeKittyContribution}
+      />
+    </div>
+  );
+}
+
+export default App;

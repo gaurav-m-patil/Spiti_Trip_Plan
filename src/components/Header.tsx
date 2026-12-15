@@ -1,0 +1,142 @@
+import { Mountain, Settings, Sun, Moon, Wifi, WifiOff, RefreshCw, HardDrive } from "lucide-react";
+import type { Member, SyncStatus } from "../types/trip";
+
+interface HeaderProps {
+  tripName: string;
+  currentUser: Member;
+  syncStatus: SyncStatus;
+  pendingCount: number;
+  isDark: boolean;
+  onToggleTheme: () => void;
+  onOpenUserSwitcher: () => void;
+  onOpenSettings: () => void;
+}
+
+export function Header({
+  tripName,
+  currentUser,
+  syncStatus,
+  pendingCount,
+  isDark,
+  onToggleTheme,
+  onOpenUserSwitcher,
+  onOpenSettings
+}: HeaderProps) {
+  const statusConfig: Record<
+    SyncStatus,
+    { label: string; dotClass: string; pillClass: string; Icon: typeof Wifi }
+  > = {
+    "online-synced": {
+      label: "Online • Synced",
+      dotClass: "bg-emerald-400",
+      pillClass: isDark
+        ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+        : "bg-emerald-50 text-emerald-700 border-emerald-200",
+      Icon: Wifi
+    },
+    "offline-saved": {
+      label: pendingCount > 0 ? `Offline • ${pendingCount} Saved` : "Offline • Saved Locally",
+      dotClass: "bg-amber-400",
+      pillClass: isDark
+        ? "bg-amber-500/10 text-amber-300 border-amber-500/25"
+        : "bg-amber-50 text-amber-700 border-amber-200",
+      Icon: WifiOff
+    },
+    syncing: {
+      label: pendingCount > 0 ? `Syncing (${pendingCount})...` : "Syncing...",
+      dotClass: "bg-cyan-400 animate-pulse",
+      pillClass: isDark
+        ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/25"
+        : "bg-cyan-50 text-cyan-700 border-cyan-200",
+      Icon: RefreshCw
+    },
+    "local-only": {
+      label: "Local • Offline Mode",
+      dotClass: "bg-slate-400",
+      pillClass: isDark
+        ? "bg-slate-800 text-slate-300 border-slate-700"
+        : "bg-slate-100 text-slate-700 border-slate-300",
+      Icon: HardDrive
+    }
+  };
+
+  const st = statusConfig[syncStatus];
+  const StatusIcon = st.Icon;
+
+  return (
+    <header
+      className={`sticky top-0 z-30 border-b backdrop-blur-xl transition-colors ${
+        isDark
+          ? "border-slate-800/80 bg-[#070b14]/85"
+          : "border-slate-200 bg-white/85"
+      }`}
+    >
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-500 text-slate-950 shadow-sm">
+            <Mountain className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-bold tracking-tight sm:text-base">
+              {tripName}
+            </h1>
+            <div
+              className={`mt-0.5 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.pillClass}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
+              <StatusIcon className="h-3 w-3" />
+              <span className="truncate">{st.label}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenUserSwitcher}
+            title="Switch active traveler"
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              isDark
+                ? "border-slate-700/80 bg-slate-900/90 text-slate-100 hover:border-cyan-500/50"
+                : "border-slate-200 bg-slate-100 text-slate-800 hover:border-cyan-500"
+            }`}
+          >
+            <span
+              className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-slate-950"
+              style={{ backgroundColor: currentUser.color }}
+            >
+              {currentUser.initials}
+            </span>
+            <span className="max-w-[68px] truncate">{currentUser.name}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label="Toggle theme"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95 ${
+              isDark
+                ? "border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white"
+                : "border-slate-200 bg-slate-100 text-slate-700 hover:text-slate-950"
+            }`}
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Trip settings and common kitty"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95 ${
+              isDark
+                ? "border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white"
+                : "border-slate-200 bg-slate-100 text-slate-700 hover:text-slate-950"
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

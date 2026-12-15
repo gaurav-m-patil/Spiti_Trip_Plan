@@ -1,0 +1,426 @@
+import { useMemo, useState } from "react";
+import { ArrowRight, CheckCircle2, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
+import { buildUpiLink, formatINR, toPaise } from "../lib/currency";
+import type {
+  Member,
+  MemberBalance,
+  PaymentMode,
+  SettlementDoc,
+  SimplifiedTransfer
+} from "../types/trip";
+
+interface BalancesTabProps {
+  members: Member[];
+  balances: MemberBalance[];
+  transfers: SimplifiedTransfer[];
+  settlements: SettlementDoc[];
+  totalGroupSpendPaise: number;
+  kittyRemainingPaise: number;
+  kittyTotalInPaise: number;
+  isDark: boolean;
+  onRecordSettlement: (params: {
+    fromMemberId: string;
+    toMemberId: string;
+    amountPaise: number;
+    paymentMode: PaymentMode;
+    note?: string;
+  }) => Promise<void>;
+  onDeleteSettlement: (id: string) => Promise<void>;
+}
+
+export function BalancesTab({
+  members,
+  balances,
+  transfers,
+  settlements,
+  totalGroupSpendPaise,
+  kittyRemainingPaise,
+  kittyTotalInPaise,
+  isDark,
+  onRecordSettlement,
+  onDeleteSettlement
+}: BalancesTabProps) {
+  const [copied, setCopied] = useState(false);
+  const [settleTarget, setSettleTarget] = useState<SimplifiedTransfer | null>(null);
+  const [settleAmountInput, setSettleAmountInput] = useState("");
+  const [settleMode, setSettleMode] = useState<PaymentMode>("UPI");
+  const [submitting, setSubmitting] = useState(false);
+
+  const memberMap = useMemo(
+    () => new Map(members.map((m) => [m.id, m])),
+    [members]
+  );
+
+  const perPersonAvgPaise = members.length > 0 ? Math.round(totalGroupSpendPaise / members.length) : 0;
+
+  const cardBg = isDark
+    ? "border-slate-800/80 bg-slate-900/60"
+    : "border-slate-200 bg-white shadow-sm";
+
+  function openSettleModal(t: SimplifiedTransfer) {
+    setSettleTarget(t);
+    setSettleAmountInput(String(t.amountPaise / 100));
+    setSettleMode("UPI");
+  }
+
+  async function confirmSettlement(e: React.FormEvent) {
+    e.preventDefault();
+    if (!settleTarget || submitting) return;
+    const paise = toPaise(parseFloat(settleAmountInput));
+    if (paise <= 0) return;
+    setSubmitting(true);
+    try {
+      await onRecordSettlement({
+        fromMemberId: settleTarget.fromMemberId,
+        toMemberId: settleTarget.toMemberId,
+        amountPaise: paise,
+        paymentMode: settleMode,
+        note: paise < settleTarget.amountPaise ? "Partial settlement" : "Full settlement"
+      });
+      setSettleTarget(null);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function copyWhatsAppSummary() {
+    const lines: string[] = [
+      "*❄️ Spiti Trip — Settlement Summary*",
+      `Total Group Spend: ${formatINR(totalGroupSpendPaise)}`,
+      `Per-Person Avg: ${formatINR(perPersonAvgPaise)}`,
+      ""
+    ];
+
+    if (transfers.length === 0) {
+      lines.push("✅ All settled up! Zero pending dues.");
+    } else {
+      lines.push("*Who Pays Whom (Minimum Transfers):*");
+      for (const t of transfers) {
+        const from = memberMap.get(t.fromMemberId)?.name ?? t.fromMemberId;
+        const to = memberMap.get(t.toMemberId)?.name ?? t.toMemberId;
+        lines.push(`• ${from} → ${to}: ${formatINR(t.amountPaise)}`);
+      }
+    }
+
+    lines.push("", "*Member Net Balances:*");
+    for (const b of balances) {
+      const sign = b.netPaise > 0 ? "Gets back" : b.netPaise < 0 ? "Owes" : "Settled";
+      lines.push(
+        `• ${b.member.name}: Paid ${formatINR(b.totalPaidPaise)} | Share ${formatINR(b.fairSharePaise)} | ${sign} ${formatINR(Math.abs(b.netPaise))}`
+      );
+    }
+
+    await navigator.clipboard.writeText(lines.join("\n"));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="space-y-4 pb-4">
+      {/* Top Summary KPIs */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
+          <div className={`text-[11px] font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+            Total Group Spend
+          </div>
+          <div className="mt-1 text-xl font-extrabold tabular-nums text-cyan-400">
+            {formatINR(totalGroupSpendPaise)}
+          </div>
+        </div>
+        <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
+          <div className={`text-[11px] font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+            Per-Person Avg
+          </div>
+          <div className="mt-1 text-xl font-extrabold tabular-nums">
+            {formatINR(perPersonAvgPaise)}
+          </div>
+        </div>
+        {kittyTotalInPaise > 0 && (
+          <div className={`col-span-2 rounded-2xl border p-3.5 sm:col-span-1 ${cardBg}`}>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+              <Wallet className="h-3.5 w-3.5" /> Common Kitty Left
+            </div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-emerald-400">
+              {formatINR(kittyRemainingPaise)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Minimum Cash Flow Transfers */}
+      <div className={`rounded-2xl border p-4 ${cardBg}`}>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold">Who Pays Whom</h2>
+            <p className={`text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+              Simplified to minimum {transfers.length} transfer{transfers.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyWhatsAppSummary}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              copied
+                ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                : isDark
+                ? "border-slate-700 bg-slate-800 text-slate-200 hover:border-cyan-500"
+                : "border-slate-200 bg-slate-100 text-slate-800"
+            }`}
+          >
+            <Copy className="h-3.5 w-3.5" />
+            {copied ? "Copied!" : "WhatsApp Summary"}
+          </button>
+        </div>
+
+        {transfers.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            All {members.length} travelers are completely settled up!
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {transfers.map((t, idx) => {
+              const from = memberMap.get(t.fromMemberId);
+              const to = memberMap.get(t.toMemberId);
+              if (!from || !to) return null;
+              const upiHref = to.upiId
+                ? buildUpiLink({
+                    upiId: to.upiId,
+                    payeeName: to.name,
+                    amountPaise: t.amountPaise,
+                    note: `Spiti Trip: ${from.name} to ${to.name}`
+                  })
+                : null;
+
+              return (
+                <div
+                  key={`${t.fromMemberId}-${t.toMemberId}-${idx}`}
+                  className={`rounded-xl border p-3 ${
+                    isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-slate-950"
+                        style={{ backgroundColor: from.color }}
+                      >
+                        {from.initials}
+                      </span>
+                      <span className="truncate text-xs font-semibold">{from.name}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-slate-950"
+                        style={{ backgroundColor: to.color }}
+                      >
+                        {to.initials}
+                      </span>
+                      <span className="truncate text-xs font-semibold">{to.name}</span>
+                    </div>
+                    <span className="shrink-0 text-base font-extrabold tabular-nums text-cyan-400">
+                      {formatINR(t.amountPaise)}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-end gap-2">
+                    {upiHref && (
+                      <a
+                        href={upiHref}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-semibold text-indigo-300 transition active:scale-95"
+                      >
+                        UPI Pay <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openSettleModal(t)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition active:scale-95"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Mark Settled
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Member Breakdown Cards */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {balances.map((b) => {
+          const isPositive = b.netPaise > 0;
+          const isNegative = b.netPaise < 0;
+          return (
+            <div key={b.member.id} className={`rounded-2xl border p-3.5 ${cardBg}`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-slate-950"
+                    style={{ backgroundColor: b.member.color }}
+                  >
+                    {b.member.initials}
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold">{b.member.name}</div>
+                    {b.personalSpendPaise > 0 && (
+                      <div className={`text-[10px] tabular-nums ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                        Personal: {formatINR(b.personalSpendPaise)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div
+                    className={`text-sm font-extrabold tabular-nums ${
+                      isPositive
+                        ? "text-emerald-400"
+                        : isNegative
+                        ? "text-rose-400"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    {isPositive ? "+" : ""}
+                    {formatINR(b.netPaise)}
+                  </div>
+                  <div className={`text-[10px] font-semibold ${isPositive ? "text-emerald-400" : isNegative ? "text-rose-400" : "text-slate-500"}`}>
+                    {isPositive ? "Gets Back" : isNegative ? "Owes" : "Settled"}
+                  </div>
+                </div>
+              </div>
+
+              <div className={`mt-2.5 grid grid-cols-2 gap-2 border-t pt-2 text-[11px] tabular-nums ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-600"}`}>
+                <div>
+                  Paid: <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.totalPaidPaise)}</span>
+                </div>
+                <div className="text-right">
+                  Fair Share: <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.fairSharePaise)}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Settlement History */}
+      {settlements.length > 0 && (
+        <div className={`rounded-2xl border p-4 ${cardBg}`}>
+          <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
+            Recorded Settlements ({settlements.length})
+          </h3>
+          <div className="space-y-2">
+            {settlements.map((s) => {
+              const from = memberMap.get(s.fromMemberId)?.name ?? s.fromMemberId;
+              const to = memberMap.get(s.toMemberId)?.name ?? s.toMemberId;
+              return (
+                <div
+                  key={s.id}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
+                    isDark ? "border-slate-800 bg-slate-950/50" : "border-slate-200 bg-slate-50"
+                  }`}
+                >
+                  <div>
+                    <span className="font-semibold">{from}</span> paid{" "}
+                    <span className="font-semibold">{to}</span>
+                    <span className={`ml-2 text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      {s.paymentMode} • {s.date}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold tabular-nums text-emerald-400">
+                      {formatINR(s.amountPaise)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSettlement(s.id)}
+                      aria-label="Delete settlement"
+                      className="text-slate-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Settle Up Modal (supports partial or full) */}
+      {settleTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center"
+          onClick={() => setSettleTarget(null)}
+        >
+          <form
+            onSubmit={confirmSettlement}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-2xl border p-5 shadow-2xl ${
+              isDark ? "border-slate-800 bg-slate-950 text-slate-100" : "border-slate-200 bg-white text-slate-900"
+            }`}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold">Record Settlement</h3>
+              <button type="button" onClick={() => setSettleTarget(null)} className="text-slate-400">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className={`mb-3 text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+              <span className="font-semibold text-cyan-400">
+                {memberMap.get(settleTarget.fromMemberId)?.name}
+              </span>{" "}
+              paying{" "}
+              <span className="font-semibold text-emerald-400">
+                {memberMap.get(settleTarget.toMemberId)?.name}
+              </span>{" "}
+              (Full due: {formatINR(settleTarget.amountPaise)})
+            </p>
+
+            <label className="block text-[11px] font-semibold uppercase text-slate-400">
+              Amount (₹) — edit for partial settlement
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="1"
+              value={settleAmountInput}
+              onChange={(e) => setSettleAmountInput(e.target.value)}
+              className={`mt-1 w-full rounded-xl border px-3 py-2 text-lg font-bold tabular-nums outline-none ${
+                isDark ? "border-slate-800 bg-slate-900 text-white" : "border-slate-200 bg-slate-50"
+              }`}
+            />
+
+            <div className="mt-3 flex gap-2">
+              {(["UPI", "Cash", "Card"] as const).map((pm) => (
+                <button
+                  key={pm}
+                  type="button"
+                  onClick={() => setSettleMode(pm)}
+                  className={`flex-1 rounded-xl border py-1.5 text-xs font-semibold ${
+                    settleMode === pm
+                      ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                      : isDark
+                      ? "border-slate-800 bg-slate-900 text-slate-400"
+                      : "border-slate-200 bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {pm}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-4 w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-slate-950 transition active:scale-[0.99] disabled:opacity-50"
+            >
+              {submitting ? "Recording..." : "Confirm Settlement"}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
