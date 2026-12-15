@@ -25,10 +25,10 @@ export const DEFAULT_PACKAGE_TIERS: PackageTiersConfig = {
 
 export const DEFAULT_MEMBERS: Member[] = [
   { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", upiId: "", sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m2", name: "Aarav", initials: "AR", color: "#10b981", upiId: "", sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m3", name: "Rohan", initials: "RK", color: "#f59e0b", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m4", name: "Vikram", initials: "VS", color: "#a78bfa", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m5", name: "Kabir", initials: "KB", color: "#fb7185", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
+  { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m4", name: "Namrata", initials: "NV", color: "#a78bfa", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m5", name: "Ashutosh", initials: "AS", color: "#10b981", upiId: "", sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
 ];
 
 export const SPITI_LOCATIONS: SpitiLocation[] = [
