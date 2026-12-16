@@ -31,7 +31,7 @@ const FIREBASE_CONFIG = {
 };
 
 const LS_CACHE_KEY = `spiti_${COLLECTION_NAME}_cache_v1`;
-const LS_PENDING_KEY = `spiti_${COLLECTION_NAME}_pending_v1`;
+const LEGACY_PENDING_KEY = `spiti_${COLLECTION_NAME}_pending_v1`;
 
 export interface TripStoreSnapshot {
   meta: TripMetaDoc;
@@ -51,40 +51,7 @@ let db: Firestore | null = null;
 let quotaReads = 0;
 let quotaWrites = 0;
 let lastCloudWriteError = false;
-let flushingPending = false;
 let activeListener: ((snap: TripStoreSnapshot) => void) | null = null;
-
-function getPendingIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(LS_PENDING_KEY);
-    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function markPendingId(id: string) {
-  const set = getPendingIds();
-  set.add(id);
-  try {
-    localStorage.setItem(LS_PENDING_KEY, JSON.stringify(Array.from(set)));
-  } catch {
-    // Ignore
-  }
-}
-
-function clearPendingId(id: string) {
-  const set = getPendingIds();
-  if (set.has(id)) {
-    set.delete(id);
-    try {
-      localStorage.setItem(LS_PENDING_KEY, JSON.stringify(Array.from(set)));
-    } catch {
-      // Ignore
-    }
-  }
-  lastCloudWriteError = false;
-}
 
 export function makeDocId(prefix: "exp" | "stl" | "kit" | "col"): string {
   const rand = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
@@ -171,12 +138,11 @@ function resolveSyncStatus(pendingCount: number, hasPendingWrites = false): Sync
 function emitCurrentLocalState(cloudLoaded = true) {
   if (!activeListener) return;
   const cached = loadLocalCache();
-  const pendingIds = getPendingIds();
   activeListener({
     ...cached,
-    syncStatus: resolveSyncStatus(pendingIds.size, false),
+    syncStatus: resolveSyncStatus(0, false),
     cloudLoaded,
-    pendingCount: pendingIds.size,
+    pendingCount: 0,
     quotaReads,
     quotaWrites
   });
@@ -202,18 +168,22 @@ function initFirebaseOnce(): Firestore | null {
 export async function subscribeTripStore(
   onChange: (snapshot: TripStoreSnapshot) => void
 ): Promise<Unsubscribe> {
+  // Clean up legacy pending queue so deleted items are never resurrected across devices
+  try {
+    localStorage.removeItem(LEGACY_PENDING_KEY);
+  } catch {
+    // Ignore
+  }
+
   activeListener = onChange;
   const cached = loadLocalCache();
-  const initialPending = getPendingIds().size;
-
   const hasLocalCache = Boolean(localStorage.getItem(LS_CACHE_KEY));
 
-  // Emit cached data immediately for 0ms local-first startup
   onChange({
     ...cached,
-    syncStatus: resolveSyncStatus(initialPending, false),
+    syncStatus: resolveSyncStatus(0, false),
     cloudLoaded: hasLocalCache,
-    pendingCount: initialPending,
+    pendingCount: 0,
     quotaReads,
     quotaWrites
   });
@@ -224,7 +194,7 @@ export async function subscribeTripStore(
       ...cached,
       syncStatus: "local-only",
       cloudLoaded: true,
-      pendingCount: initialPending,
+      pendingCount: 0,
       quotaReads,
       quotaWrites
     });
@@ -243,114 +213,30 @@ export async function subscribeTripStore(
         quotaReads += Math.max(1, snap.docChanges().length);
       }
 
-      const prevLocal = loadLocalCache();
-      const localPendingIds = getPendingIds();
-      const isServerSnap = !snap.metadata.fromCache;
-
-      let meta: TripMetaDoc = localPendingIds.has(META_DOC_ID) ? prevLocal.meta : cached.meta;
+      let meta: TripMetaDoc = cached.meta;
       const expenses: ExpenseDoc[] = [];
       const settlements: SettlementDoc[] = [];
       const kitty: KittyContributionDoc[] = [];
       const collections: TripCollectionDoc[] = [];
-      const serverDocIds = new Set<string>();
       let pendingCount = 0;
 
       snap.forEach((docSnap) => {
-        serverDocIds.add(docSnap.id);
         const data = docSnap.data();
-        const isPending = docSnap.metadata.hasPendingWrites || localPendingIds.has(docSnap.id);
+        const isPending = docSnap.metadata.hasPendingWrites;
+        if (isPending) pendingCount++;
 
         if (docSnap.id === META_DOC_ID || data.docType === "meta") {
-          const serverMeta = normalizeMeta(data);
-          const localUpdated = prevLocal.meta.updatedAt || "";
-          const serverUpdated = serverMeta.updatedAt || "";
-
-          if (!localPendingIds.has(META_DOC_ID) || (isServerSnap && serverUpdated >= localUpdated)) {
-            meta = serverMeta;
-            if (isServerSnap && localPendingIds.has(META_DOC_ID)) {
-              clearPendingId(META_DOC_ID);
-              localPendingIds.delete(META_DOC_ID);
-            }
-          }
+          meta = normalizeMeta(data);
         } else if (data.docType === "expense" || docSnap.id.startsWith("exp_")) {
-          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
-            if (isServerSnap && localPendingIds.has(docSnap.id)) {
-              clearPendingId(docSnap.id);
-              localPendingIds.delete(docSnap.id);
-            }
-            expenses.push({ ...normalizeExpense(data, docSnap.id), pendingSync: docSnap.metadata.hasPendingWrites });
-          }
+          expenses.push({ ...normalizeExpense(data, docSnap.id), pendingSync: isPending });
         } else if (data.docType === "settlement" || docSnap.id.startsWith("stl_")) {
-          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
-            if (isServerSnap && localPendingIds.has(docSnap.id)) {
-              clearPendingId(docSnap.id);
-              localPendingIds.delete(docSnap.id);
-            }
-            settlements.push({ ...(data as SettlementDoc), id: docSnap.id, pendingSync: isPending });
-          }
+          settlements.push({ ...(data as SettlementDoc), id: docSnap.id, pendingSync: isPending });
         } else if (data.docType === "kitty" || docSnap.id.startsWith("kit_")) {
-          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
-            if (isServerSnap && localPendingIds.has(docSnap.id)) {
-              clearPendingId(docSnap.id);
-              localPendingIds.delete(docSnap.id);
-            }
-            kitty.push({ ...(data as KittyContributionDoc), id: docSnap.id, pendingSync: isPending });
-          }
+          kitty.push({ ...(data as KittyContributionDoc), id: docSnap.id, pendingSync: isPending });
         } else if (data.docType === "collection" || docSnap.id.startsWith("col_")) {
-          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
-            if (isServerSnap && localPendingIds.has(docSnap.id)) {
-              clearPendingId(docSnap.id);
-              localPendingIds.delete(docSnap.id);
-            }
-            collections.push({ ...(data as TripCollectionDoc), id: docSnap.id, pendingSync: isPending });
-          }
-        }
-
-        if (docSnap.metadata.hasPendingWrites) {
-          pendingCount++;
+          collections.push({ ...(data as TripCollectionDoc), id: docSnap.id, pendingSync: isPending });
         }
       });
-
-      for (const e of prevLocal.expenses) {
-        if (localPendingIds.has(e.id) && !serverDocIds.has(e.id)) expenses.push({ ...e, pendingSync: true });
-      }
-      for (const s of prevLocal.settlements) {
-        if (localPendingIds.has(s.id) && !serverDocIds.has(s.id)) settlements.push({ ...s, pendingSync: true });
-      }
-      for (const k of prevLocal.kitty) {
-        if (localPendingIds.has(k.id) && !serverDocIds.has(k.id)) kitty.push({ ...k, pendingSync: true });
-      }
-      for (const c of prevLocal.collections) {
-        if (localPendingIds.has(c.id) && !serverDocIds.has(c.id)) collections.push({ ...c, pendingSync: true });
-      }
-
-      pendingCount += localPendingIds.size;
-
-      // Auto-flush any remaining local-only pending docs when connected to server
-      if (isServerSnap && localPendingIds.size > 0 && !flushingPending) {
-        flushingPending = true;
-        void (async () => {
-          try {
-            if (localPendingIds.has(META_DOC_ID)) {
-              await syncSet(META_DOC_ID, prevLocal.meta as unknown as Record<string, unknown>, true);
-            }
-            for (const e of prevLocal.expenses) {
-              if (localPendingIds.has(e.id)) await syncSet(e.id, e as unknown as Record<string, unknown>);
-            }
-            for (const s of prevLocal.settlements) {
-              if (localPendingIds.has(s.id)) await syncSet(s.id, s as unknown as Record<string, unknown>);
-            }
-            for (const k of prevLocal.kitty) {
-              if (localPendingIds.has(k.id)) await syncSet(k.id, k as unknown as Record<string, unknown>);
-            }
-            for (const c of prevLocal.collections) {
-              if (localPendingIds.has(c.id)) await syncSet(c.id, c as unknown as Record<string, unknown>);
-            }
-          } finally {
-            flushingPending = false;
-          }
-        })();
-      }
 
       expenses.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
       settlements.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -359,6 +245,10 @@ export async function subscribeTripStore(
 
       const nextData = { meta, expenses, settlements, kitty, collections };
       saveLocalCache(nextData);
+
+      if (!snap.metadata.fromCache) {
+        lastCloudWriteError = false;
+      }
 
       onChange({
         ...nextData,
@@ -372,7 +262,7 @@ export async function subscribeTripStore(
     (err) => {
       console.warn("[SpitiDB] Snapshot listener notice:", err);
       lastCloudWriteError = true;
-      emitCurrentLocalState();
+      emitCurrentLocalState(true);
     }
   );
 
@@ -387,12 +277,10 @@ async function syncSet(docId: string, payload: Record<string, unknown>, merge = 
   quotaWrites += 1;
   try {
     await setDoc(doc(db, COLLECTION_NAME, docId), payload, merge ? { merge: true } : {});
-    clearPendingId(docId);
+    lastCloudWriteError = false;
   } catch (err) {
     lastCloudWriteError = true;
     console.warn(`[SpitiDB] Cloud sync deferred for ${docId} (saved locally):`, err);
-  } finally {
-    emitCurrentLocalState();
   }
 }
 
@@ -401,12 +289,10 @@ async function syncDelete(docId: string): Promise<void> {
   quotaWrites += 1;
   try {
     await deleteDoc(doc(db, COLLECTION_NAME, docId));
-    clearPendingId(docId);
+    lastCloudWriteError = false;
   } catch (err) {
     lastCloudWriteError = true;
     console.warn(`[SpitiDB] Cloud delete deferred for ${docId} (removed locally):`, err);
-  } finally {
-    emitCurrentLocalState();
   }
 }
 
@@ -418,7 +304,6 @@ export async function saveTripMeta(meta: TripMetaDoc): Promise<void> {
     updatedAt: new Date().toISOString()
   };
 
-  markPendingId(META_DOC_ID);
   const cached = loadLocalCache();
   saveLocalCache({ ...cached, meta: payload });
   emitCurrentLocalState();
@@ -434,7 +319,6 @@ export async function upsertExpense(expense: ExpenseDoc): Promise<void> {
   };
   delete payload.pendingSync;
 
-  markPendingId(payload.id);
   const cached = loadLocalCache();
   const idx = cached.expenses.findIndex((e) => e.id === payload.id);
   const nextExpenses =
@@ -448,7 +332,6 @@ export async function upsertExpense(expense: ExpenseDoc): Promise<void> {
 }
 
 export async function removeExpense(expenseId: string): Promise<void> {
-  clearPendingId(expenseId);
   const cached = loadLocalCache();
   saveLocalCache({
     ...cached,
@@ -463,7 +346,6 @@ export async function addSettlement(settlement: SettlementDoc): Promise<void> {
   const payload: SettlementDoc = { ...settlement, docType: "settlement" };
   delete payload.pendingSync;
 
-  markPendingId(payload.id);
   const cached = loadLocalCache();
   saveLocalCache({ ...cached, settlements: [payload, ...cached.settlements] });
   emitCurrentLocalState();
@@ -472,7 +354,6 @@ export async function addSettlement(settlement: SettlementDoc): Promise<void> {
 }
 
 export async function removeSettlement(settlementId: string): Promise<void> {
-  clearPendingId(settlementId);
   const cached = loadLocalCache();
   saveLocalCache({
     ...cached,
@@ -487,7 +368,6 @@ export async function addKittyContribution(entry: KittyContributionDoc): Promise
   const payload: KittyContributionDoc = { ...entry, docType: "kitty" };
   delete payload.pendingSync;
 
-  markPendingId(payload.id);
   const cached = loadLocalCache();
   saveLocalCache({ ...cached, kitty: [payload, ...cached.kitty] });
   emitCurrentLocalState();
@@ -496,7 +376,6 @@ export async function addKittyContribution(entry: KittyContributionDoc): Promise
 }
 
 export async function removeKittyContribution(id: string): Promise<void> {
-  clearPendingId(id);
   const cached = loadLocalCache();
   saveLocalCache({
     ...cached,
@@ -511,7 +390,6 @@ export async function addCollectionPayment(entry: TripCollectionDoc): Promise<vo
   const payload: TripCollectionDoc = { ...entry, docType: "collection" };
   delete payload.pendingSync;
 
-  markPendingId(payload.id);
   const cached = loadLocalCache();
   saveLocalCache({ ...cached, collections: [payload, ...cached.collections] });
   emitCurrentLocalState();
@@ -520,7 +398,6 @@ export async function addCollectionPayment(entry: TripCollectionDoc): Promise<vo
 }
 
 export async function removeCollectionPayment(id: string): Promise<void> {
-  clearPendingId(id);
   const cached = loadLocalCache();
   saveLocalCache({
     ...cached,
