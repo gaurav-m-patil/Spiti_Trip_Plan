@@ -17,6 +17,7 @@ interface BalancesTabProps {
   totalGroupSpendPaise: number;
   kittyRemainingPaise: number;
   kittyTotalInPaise: number;
+  canEdit: boolean;
   isDark: boolean;
   onRecordSettlement: (params: {
     fromMemberId: string;
@@ -36,6 +37,7 @@ export function BalancesTab({
   totalGroupSpendPaise,
   kittyRemainingPaise,
   kittyTotalInPaise,
+  canEdit,
   isDark,
   onRecordSettlement,
   onDeleteSettlement
@@ -231,13 +233,15 @@ export function BalancesTab({
                         UPI Pay <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => openSettleModal(t)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition active:scale-95"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Mark Settled
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => openSettleModal(t)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition active:scale-95"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark Settled
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -331,14 +335,16 @@ export function BalancesTab({
                     <span className="font-bold tabular-nums text-emerald-400">
                       {formatINR(s.amountPaise)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSettlement(s.id)}
-                      aria-label="Delete settlement"
-                      className="text-slate-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSettlement(s.id)}
+                        aria-label="Delete settlement"
+                        className="text-slate-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

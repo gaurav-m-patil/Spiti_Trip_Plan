@@ -15,6 +15,7 @@ import type {
 interface TripPoolTabProps {
   meta: TripMetaDoc;
   collections: TripCollectionDoc[];
+  canEdit: boolean;
   isDark: boolean;
   onSaveMeta: (nextMeta: TripMetaDoc) => Promise<void>;
   onAddCollection: (params: {
@@ -45,6 +46,7 @@ function todayStr(): string {
 export function TripPoolTab({
   meta,
   collections,
+  canEdit,
   isDark,
   onSaveMeta,
   onAddCollection,
@@ -271,18 +273,20 @@ export function TripPoolTab({
             <span className="flex items-center gap-1.5 text-xs font-bold">
               <Users className="h-4 w-4 text-cyan-400" /> Package + {packageTiers.gstPercent}% GST
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setTwoSharingInput(String(packageTiers.twoSharingPaise / 100));
-                setThreeSharingInput(String(packageTiers.threeSharingPaise / 100));
-                setGstInput(String(packageTiers.gstPercent));
-                setEditingTiers((v) => !v);
-              }}
-              className="text-xs font-semibold text-cyan-400 hover:underline"
-            >
-              {editingTiers ? "Close" : "Edit"}
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTwoSharingInput(String(packageTiers.twoSharingPaise / 100));
+                  setThreeSharingInput(String(packageTiers.threeSharingPaise / 100));
+                  setGstInput(String(packageTiers.gstPercent));
+                  setEditingTiers((v) => !v);
+                }}
+                className="text-xs font-semibold text-cyan-400 hover:underline"
+              >
+                {editingTiers ? "Close" : "Edit"}
+              </button>
+            )}
           </div>
 
           {!editingTiers ? (
@@ -359,17 +363,19 @@ export function TripPoolTab({
             <span className="flex items-center gap-1.5 text-xs font-bold">
               <Ticket className="h-4 w-4 text-amber-400" /> Common Tickets (÷ {meta.members.length})
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setGroupGoingInput(String((packageTiers.groupGoingTicketPaise ?? 0) / 100));
-                setGroupReturnInput(String((packageTiers.groupReturnTicketPaise ?? 0) / 100));
-                setEditingGroupTickets((v) => !v);
-              }}
-              className="text-xs font-semibold text-cyan-400 hover:underline"
-            >
-              {editingGroupTickets ? "Close" : "Edit"}
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGroupGoingInput(String((packageTiers.groupGoingTicketPaise ?? 0) / 100));
+                  setGroupReturnInput(String((packageTiers.groupReturnTicketPaise ?? 0) / 100));
+                  setEditingGroupTickets((v) => !v);
+                }}
+                className="text-xs font-semibold text-cyan-400 hover:underline"
+              >
+                {editingGroupTickets ? "Close" : "Edit"}
+              </button>
+            )}
           </div>
 
           {!editingGroupTickets ? (
@@ -503,24 +509,26 @@ export function TripPoolTab({
                 <span className="tabular-nums text-[11px] text-slate-400">
                   Paid <strong className={isDark ? "text-slate-200" : "text-slate-900"}>{formatINR(st.paidPaise)}</strong>
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => openMemberConfig(st.member)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
-                      isDark ? "border-white/10 bg-white/5 text-slate-300" : "border-slate-200 bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    <Edit3 className="h-3 w-3" /> Tier
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openPayModal(st.member.id, st.remainingPaise)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 active:scale-95"
-                  >
-                    <Plus className="h-3 w-3" /> Add Part
-                  </button>
-                </div>
+                {canEdit && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openMemberConfig(st.member)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                        isDark ? "border-white/10 bg-white/5 text-slate-300" : "border-slate-200 bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      <Edit3 className="h-3 w-3" /> Tier
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openPayModal(st.member.id, st.remainingPaise)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 active:scale-95"
+                    >
+                      <Plus className="h-3 w-3" /> Add Part
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -554,14 +562,16 @@ export function TripPoolTab({
                     <span className="font-bold tabular-nums text-emerald-400">
                       {formatINR(c.amountPaise)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCollection(c.id)}
-                      aria-label="Delete installment"
-                      className="text-slate-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCollection(c.id)}
+                        aria-label="Delete installment"
+                        className="text-slate-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

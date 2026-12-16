@@ -8,6 +8,7 @@ import { CategoryIcon } from "./CategoryIcon";
 interface LedgerTabProps {
   members: Member[];
   expenses: ExpenseDoc[];
+  canEdit: boolean;
   isDark: boolean;
   onEdit: (expense: ExpenseDoc) => void;
   onDelete: (expense: ExpenseDoc) => Promise<void>;
@@ -16,6 +17,7 @@ interface LedgerTabProps {
 export function LedgerTab({
   members,
   expenses,
+  canEdit,
   isDark,
   onEdit,
   onDelete
@@ -269,24 +271,26 @@ export function LedgerTab({
                         <div className="text-base font-extrabold tabular-nums">
                           {formatINR(exp.amountPaise)}
                         </div>
-                        <div className="mt-1 flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onEdit(exp)}
-                            aria-label="Edit expense"
-                            className="text-slate-400 hover:text-cyan-400"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDelete(exp)}
-                            aria-label="Delete expense"
-                            className="text-slate-400 hover:text-rose-400"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {canEdit && (
+                          <div className="mt-1 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onEdit(exp)}
+                              aria-label="Edit expense"
+                              className="text-slate-400 hover:text-cyan-400"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete(exp)}
+                              aria-label="Delete expense"
+                              className="text-slate-400 hover:text-rose-400"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

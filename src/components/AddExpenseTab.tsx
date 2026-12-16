@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
+import { CalendarClock, Check, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
 import {
   CATEGORIES,
   QUICK_FILL_CHIPS,
@@ -22,6 +22,7 @@ interface AddExpenseTabProps {
   currentUserId: string;
   kittyRemainingPaise: number;
   editingExpense: ExpenseDoc | null;
+  canEdit: boolean;
   isDark: boolean;
   onSave: (expense: Omit<ExpenseDoc, "id" | "docType" | "createdAt" | "updatedAt">, editId?: string) => Promise<void>;
   onCancelEdit: () => void;
@@ -40,6 +41,7 @@ export function AddExpenseTab({
   currentUserId,
   kittyRemainingPaise,
   editingExpense,
+  canEdit,
   isDark,
   onSave,
   onCancelEdit
@@ -199,6 +201,24 @@ export function AddExpenseTab({
   const cardBg = isDark
     ? "border-slate-800/80 bg-slate-900/60"
     : "border-slate-200 bg-white shadow-sm";
+
+  if (!canEdit) {
+    return (
+      <div className={`mt-4 rounded-3xl border p-6 text-center ${isDark ? "border-amber-500/25 bg-amber-500/5" : "border-amber-200 bg-amber-50"}`}>
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
+          <Lock className="h-6 w-6" />
+        </div>
+        <h2 className="text-base font-bold">Expense Logging Unlocks 5 Feb 2027</h2>
+        <p className={`mt-1.5 text-xs leading-relaxed ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+          Only Admin (<strong>Gaurav</strong>) can add or edit entries during pre-trip setup. From{" "}
+          <strong>5 Feb 2027</strong>, everyone can log expenses freely.
+        </p>
+        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-300">
+          <CalendarClock className="h-3.5 w-3.5" /> View Pool, Balances &amp; Ledger anytime
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5 pb-4">

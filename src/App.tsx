@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, PlusCircle, Receipt, RotateCcw, Scale, Wallet } from "lucide-react";
+import { BarChart3, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet } from "lucide-react";
+import { canMemberLogExpenses, EXPENSE_UNLOCK_DATE, getLocalDateStr, isAdminMember } from "./lib/access";
 import { AddExpenseTab } from "./components/AddExpenseTab";
 import { BalancesTab } from "./components/BalancesTab";
 import { Header } from "./components/Header";
@@ -105,6 +106,10 @@ export function App() {
     () => members.find((m) => m.id === currentUserId) ?? members[0],
     [members, currentUserId]
   );
+
+  const isPreTrip = getLocalDateStr() < EXPENSE_UNLOCK_DATE;
+  const isAdmin = isAdminMember(activeMember);
+  const canLog = canMemberLogExpenses(activeMember);
 
   // Memoized financial & settlement engine (0 Firestore reads on tab switch)
   const balanceSummary = useMemo(
@@ -270,6 +275,27 @@ export function App() {
         onOpenSettings={() => setShowSettings(true)}
       />
 
+      {isPreTrip && (
+        <div
+          className={`border-b px-3 py-1.5 text-center text-[11px] font-medium ${
+            !canLog
+              ? isDark
+                ? "border-amber-500/20 bg-amber-500/10 text-amber-200"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+              : isDark
+              ? "border-cyan-500/20 bg-cyan-500/10 text-cyan-200"
+              : "border-cyan-200 bg-cyan-50 text-cyan-900"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Megaphone className="h-3.5 w-3.5 shrink-0" />
+            {isAdmin
+              ? "Pre-Trip Admin Mode • Only Gaurav can log/edit entries until 5 Feb 2027"
+              : "Pre-Trip Mode • Expense logging opens for everyone on 5 Feb 2027 (Admin: Gaurav)"}
+          </span>
+        </div>
+      )}
+
       <main className="mx-auto max-w-3xl px-3 pt-3 pb-24 sm:px-4">
         {activeTab === "add" && (
           <AddExpenseTab
@@ -277,6 +303,7 @@ export function App() {
             currentUserId={activeMember.id}
             kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
             editingExpense={editingExpense}
+            canEdit={canLog}
             isDark={isDark}
             onSave={handleSaveExpense}
             onCancelEdit={() => setEditingExpense(null)}
@@ -292,6 +319,7 @@ export function App() {
             totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
             kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
             kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
+            canEdit={canLog}
             isDark={isDark}
             onRecordSettlement={handleRecordSettlement}
             onDeleteSettlement={removeSettlement}
@@ -302,6 +330,7 @@ export function App() {
           <TripPoolTab
             meta={store.meta}
             collections={store.collections}
+            canEdit={canLog}
             isDark={isDark}
             onSaveMeta={handleSaveMeta}
             onAddCollection={handleAddCollection}
@@ -313,6 +342,7 @@ export function App() {
           <LedgerTab
             members={members}
             expenses={store.expenses}
+            canEdit={canLog}
             isDark={isDark}
             onEdit={(exp) => {
               setEditingExpense(exp);

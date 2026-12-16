@@ -64,3 +64,13 @@
   - Trip-wide admin controls (**Add/Remove Traveler**, **Trip Budget**, **Reset Defaults**) are restricted to the **Organizer** role (`m1` / Gaurav).
 - **Local-First Execution:**
   - PIN changes, profile updates, and stale pending-queue flushes execute locally-first in `localStorage` and sync opportunistically to Firestore (`GP_SPT_expenses`).
+
+## 8. Admin-Only Pre-Trip Gate (Until 5 Feb 2027) & Announcement Ribbon (Local-First)
+- **Role-Based Date Gate (`EXPENSE_UNLOCK_DATE = "2027-02-05"`):**
+  - Only **Admin (`Gaurav`, `role === "organizer"`)** can add, edit, or delete expenses, settlements, pool rates, and installments before **5 Feb 2027**.
+  - All other travelers (`Anjali`, `Minal`, `Namrata`, `Ashutosh`) can view all balances, pool status, ledger, and insights, and manage their own profile/PIN, but **cannot** add/edit/delete entries until `YYYY-MM-DD >= "2027-02-05"`.
+- **Announcement Ribbon:**
+  - Display a sleek, high-contrast news/announcement ribbon below the header before `2027-02-05`: *"Pre-Trip Mode • Expense logging opens for everyone on 5 Feb 2027 (Admin: Gaurav)"*.
+- **Security & Clean State:**
+  - All PINs remain SHA-256 hashed (`pinHash`, demo PIN `1234`, `mustChangePin: true`).
+  - Only Admin (`Gaurav`) has access to **Reset Defaults** and **Organizer Trip Controls**; other travelers only have **Refresh App** and their own private profile settings.

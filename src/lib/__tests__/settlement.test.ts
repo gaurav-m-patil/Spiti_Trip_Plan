@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canMemberLogExpenses, isAdminMember } from "../access";
 import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../pin";
 import {
   computeEqualSplits,
@@ -298,5 +299,21 @@ describe("Group balances, personal expenses & debt simplification", () => {
     const personalHash = await hashPin("4829");
     expect(await verifyPin("4829", personalHash)).toBe(true);
     expect(await verifyPin(DEMO_PIN, personalHash)).toBe(false);
+  });
+
+  it("enforces admin-only expense logging before 2027-02-05 and unlocks for all on 2027-02-05", () => {
+    const admin: Member = { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", role: "organizer" };
+    const member: Member = { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member" };
+
+    expect(isAdminMember(admin)).toBe(true);
+    expect(isAdminMember(member)).toBe(false);
+
+    // Before 5 Feb 2027: only Gaurav can log
+    expect(canMemberLogExpenses(admin, "2027-02-04")).toBe(true);
+    expect(canMemberLogExpenses(member, "2027-02-04")).toBe(false);
+
+    // On & after 5 Feb 2027: everyone can log
+    expect(canMemberLogExpenses(member, "2027-02-05")).toBe(true);
+    expect(canMemberLogExpenses(member, "2027-02-06")).toBe(true);
   });
 });
