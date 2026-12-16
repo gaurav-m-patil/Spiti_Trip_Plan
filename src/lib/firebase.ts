@@ -151,7 +151,8 @@ function initFirebaseOnce(): Firestore | null {
     db = initializeFirestore(app, {
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager()
-      })
+      }),
+      experimentalAutoDetectLongPolling: true
     });
     return db;
   } catch (err) {
