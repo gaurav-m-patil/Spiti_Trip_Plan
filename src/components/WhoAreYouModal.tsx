@@ -32,9 +32,21 @@ export function WhoAreYouModal({
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [shaking, setShaking] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!open) return null;
+
+  function triggerNudge(msg: string) {
+    setError(msg);
+    setShaking(true);
+    try {
+      navigator.vibrate?.([40, 30, 40]);
+    } catch {
+      // Ignore if vibration unsupported
+    }
+    setTimeout(() => setShaking(false), 380);
+  }
 
   const selectedMember = selectedMemberId
     ? members.find((m) => m.id === selectedMemberId) ?? null
@@ -52,20 +64,19 @@ export function WhoAreYouModal({
     setError(null);
   }
 
-  async function handleVerifySubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function verifyPinValue(pin: string) {
     if (!selectedMember || busy) return;
-    if (!/^\d{4}$/.test(pinInput)) {
-      setError("Enter a 4-digit numeric PIN");
+    if (!/^\d{4}$/.test(pin)) {
+      triggerNudge("Enter a 4-digit numeric PIN");
       return;
     }
 
     setBusy(true);
     setError(null);
     try {
-      const ok = await verifyPin(pinInput, selectedMember.pinHash);
+      const ok = await verifyPin(pin, selectedMember.pinHash);
       if (!ok) {
-        setError("Incorrect 4-digit PIN");
+        triggerNudge("Incorrect 4-digit PIN");
         setPinInput("");
         return;
       }
@@ -83,26 +94,31 @@ export function WhoAreYouModal({
     }
   }
 
-  async function handleForceChangeSubmit(e: React.FormEvent) {
+  async function handleVerifySubmit(e: React.FormEvent) {
     e.preventDefault();
+    await verifyPinValue(pinInput);
+  }
+
+  async function submitNewPinValues(nextNewPin: string, nextConfirmPin: string) {
     if (!selectedMember || busy) return;
-    if (!/^\d{4}$/.test(newPin)) {
-      setError("New PIN must be 4 digits");
+    if (!/^\d{4}$/.test(nextNewPin)) {
+      triggerNudge("New PIN must be 4 digits");
       return;
     }
-    if (newPin === DEMO_PIN) {
-      setError("Choose a personal PIN different from 1234");
+    if (nextNewPin === DEMO_PIN) {
+      triggerNudge("Choose a personal PIN different from 1234");
       return;
     }
-    if (newPin !== confirmPin) {
-      setError("PINs do not match");
+    if (nextNewPin !== nextConfirmPin) {
+      triggerNudge("PINs do not match");
+      setConfirmPin("");
       return;
     }
 
     setBusy(true);
     setError(null);
     try {
-      const hashed = await hashPin(newPin);
+      const hashed = await hashPin(nextNewPin);
       await onSetMemberPin(selectedMember.id, hashed);
       onSelect(selectedMember.id);
       setSelectedMemberId(null);
@@ -110,6 +126,11 @@ export function WhoAreYouModal({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleForceChangeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await submitNewPinValues(newPin, confirmPin);
   }
 
   return (
@@ -237,10 +258,16 @@ export function WhoAreYouModal({
               placeholder="••••"
               value={pinInput}
               onChange={(e) => {
-                setPinInput(e.target.value.replace(/\D/g, "").slice(0, 4));
+                const next = e.target.value.replace(/\D/g, "").slice(0, 4);
+                setPinInput(next);
                 setError(null);
+                if (next.length === 4) {
+                  void verifyPinValue(next);
+                }
               }}
-              className={`w-full rounded-2xl border py-3 text-center text-2xl font-extrabold tracking-[0.75em] outline-none ${
+              className={`w-full rounded-2xl border py-3 text-center text-2xl font-extrabold tracking-[0.75em] outline-none transition ${
+                shaking ? "animate-pin-shake border-rose-500 ring-2 ring-rose-500/30" : ""
+              } ${
                 isDark
                   ? "border-white/15 bg-slate-900 text-white focus:border-cyan-400"
                   : "border-slate-300 bg-slate-50 text-slate-900 focus:border-cyan-500"
