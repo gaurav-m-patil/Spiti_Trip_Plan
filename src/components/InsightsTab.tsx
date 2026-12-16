@@ -183,7 +183,9 @@ export function InsightsTab({
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold">Budget vs. Actual</span>
           <span className={`font-semibold tabular-nums ${overBudget ? "text-rose-400" : "text-cyan-400"}`}>
-            {formatINR(totalGroupSpendPaise)} / {formatINR(budgetPaise)}
+            {budgetPaise > 0
+              ? `${formatINR(totalGroupSpendPaise)} / ${formatINR(budgetPaise)}`
+              : `${formatINR(totalGroupSpendPaise)} (No budget set)`}
           </span>
         </div>
         <div className={`mt-2 h-2.5 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>

@@ -128,6 +128,18 @@ export function App() {
     setShowUserModal(false);
   }
 
+  async function handleSetMemberPin(memberId: string, pinHash: string) {
+    const nextMeta: TripMetaDoc = {
+      ...store.meta,
+      members: store.meta.members.map((m) =>
+        m.id === memberId ? { ...m, pinHash } : m
+      )
+    };
+    setStore((prev) => ({ ...prev, meta: nextMeta }));
+    await saveTripMeta(nextMeta);
+    showToast("4-digit PIN saved");
+  }
+
   async function handleSaveExpense(
     data: Omit<ExpenseDoc, "id" | "docType" | "createdAt" | "updatedAt">,
     editId?: string
@@ -242,7 +254,9 @@ export function App() {
   return (
     <div
       className={`min-h-screen transition-colors ${
-        isDark ? "bg-[#070b14] text-slate-100" : "bg-slate-50 text-slate-900"
+        isDark
+          ? "bg-[#060a12] bg-[radial-gradient(ellipse_at_top,_rgba(34,211,238,0.12),_transparent_55%)] text-slate-100"
+          : "bg-slate-50 text-slate-900"
       }`}
     >
       <Header
@@ -378,6 +392,7 @@ export function App() {
         currentUserId={activeMember.id}
         isDark={isDark}
         onSelect={handleSelectUser}
+        onSetMemberPin={handleSetMemberPin}
         onClose={() => setShowUserModal(false)}
         canDismiss={Boolean(currentUserId)}
       />

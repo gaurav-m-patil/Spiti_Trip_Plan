@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Database, Plus, RefreshCw, RotateCcw, Trash2, UserPlus, Users, Wallet, X } from "lucide-react";
+import { Database, KeyRound, Plus, RefreshCw, RotateCcw, Trash2, UserPlus, Users, Wallet, X } from "lucide-react";
 import { DEFAULT_MEMBERS, DEFAULT_PACKAGE_TIERS, MEMBER_COLOR_PALETTE } from "../lib/constants";
 import { formatINR, toPaise } from "../lib/currency";
+import { hashPin } from "../lib/pin";
 import type { KittyContributionDoc, Member, TripMetaDoc } from "../types/trip";
 
 interface SettingsDrawerProps {
@@ -40,6 +41,7 @@ export function SettingsDrawer({
   const [kittyMemberId, setKittyMemberId] = useState(meta.members[0]?.id ?? "m1");
   const [kittyAmountInput, setKittyAmountInput] = useState("5000");
   const [savingMeta, setSavingMeta] = useState(false);
+  const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setMembers(meta.members);
@@ -52,16 +54,30 @@ export function SettingsDrawer({
     e.preventDefault();
     setSavingMeta(true);
     try {
+      const updatedMembers = await Promise.all(
+        members.map(async (m) => {
+          const draftPin = pinDrafts[m.id]?.trim() ?? "";
+          let nextPinHash = m.pinHash;
+          if (/^\d{4}$/.test(draftPin)) {
+            nextPinHash = await hashPin(draftPin);
+          }
+          const cleanMember: Member = {
+            ...m,
+            name: m.name.trim() || m.id,
+            initials: (m.initials.trim() || m.name.slice(0, 2)).toUpperCase().slice(0, 2),
+            upiId: m.upiId?.trim() ?? ""
+          };
+          if (nextPinHash) cleanMember.pinHash = nextPinHash;
+          else delete cleanMember.pinHash;
+          return cleanMember;
+        })
+      );
       await onSaveMeta({
         ...meta,
-        members: members.map((m) => ({
-          ...m,
-          name: m.name.trim() || m.id,
-          initials: (m.initials.trim() || m.name.slice(0, 2)).toUpperCase().slice(0, 2),
-          upiId: m.upiId?.trim() ?? ""
-        })),
+        members: updatedMembers,
         budgetPaise: Math.max(0, toPaise(parseFloat(budgetInput) || 0))
       });
+      setPinDrafts({});
       onClose();
     } finally {
       setSavingMeta(false);
@@ -267,6 +283,40 @@ export function SettingsDrawer({
                   isDark ? "border-slate-800 bg-slate-950 text-slate-300" : "border-slate-200 bg-white"
                 }`}
               />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={pinDrafts[m.id] ?? ""}
+                    placeholder={m.pinHash ? "New 4-digit PIN (PIN set)" : "Set 4-digit PIN"}
+                    onChange={(e) =>
+                      setPinDrafts((prev) => ({
+                        ...prev,
+                        [m.id]: e.target.value.replace(/\D/g, "").slice(0, 4)
+                      }))
+                    }
+                    className={`w-full rounded-lg border py-1.5 pl-7 pr-2.5 text-xs outline-none ${
+                      isDark ? "border-slate-800 bg-slate-950 text-slate-300" : "border-slate-200 bg-white"
+                    }`}
+                  />
+                </div>
+                {m.pinHash && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMembers((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, pinHash: undefined } : item))
+                      )
+                    }
+                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-300"
+                  >
+                    Clear PIN
+                  </button>
+                )}
+              </div>
             </div>
           ))}
 

@@ -1,5 +1,4 @@
 import type { ExpenseCategory, Member, PackageTiersConfig, SpitiLocation, TripMetaDoc } from "../types/trip";
-import { toPaise } from "./currency";
 
 export const COLLECTION_NAME = "GP_SPT_expenses";
 export const META_DOC_ID = "trip_meta";
@@ -16,10 +15,10 @@ export const MEMBER_COLOR_PALETTE = [
 ];
 
 export const DEFAULT_PACKAGE_TIERS: PackageTiersConfig = {
-  twoSharingPaise: toPaise(27999),
-  threeSharingPaise: toPaise(25999),
+  twoSharingPaise: 0,
+  threeSharingPaise: 0,
   gstPercent: 5,
-  groupGoingTicketPaise: toPaise(7850),
+  groupGoingTicketPaise: 0,
   groupReturnTicketPaise: 0
 };
 
@@ -133,7 +132,7 @@ export const DEFAULT_TRIP_META: TripMetaDoc = {
   docType: "meta",
   tripName: "Winter Spiti Valley",
   members: DEFAULT_MEMBERS,
-  budgetPaise: toPaise(125000), // ₹1,25,000 default group budget
+  budgetPaise: 0,
   packageTiers: DEFAULT_PACKAGE_TIERS,
   locations: SPITI_LOCATIONS,
   currency: "INR",

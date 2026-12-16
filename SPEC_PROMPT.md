@@ -40,3 +40,16 @@
 - **Single Common Input for Tickets:** Instead of entering ticket prices per person, store `groupGoingTicketPaise` (default `785000` = ₹7,850) and `groupReturnTicketPaise` (default `0` = not booked yet) in `trip_meta.packageTiers`.
 - **Automatic Equal Split Across N Members:** Split both totals equally across all `N` members using `computeEqualSplits` (integer-paise remainder-safe).
 - **GST Exclusion & Lumpsum Subtraction:** 5% GST applies **only** to room-sharing packages, never to common tickets. The Organizer Pool subtracts `groupGoingTicketPaise + groupReturnTicketPaise` from total lumpsum collected to show net cash available for the tour package.
+
+## 6. v3 Production-Grade Upgrades (Local-First, PIN Security, 1-Glance UI & Live Verification)
+- **Clean Slate Defaults:** Zero pre-filled package prices, ticket prices, or dummy transactions. Default `twoSharingPaise: 0`, `threeSharingPaise: 0`, `gstPercent: 5`, `groupGoingTicketPaise: 0`, `groupReturnTicketPaise: 0`, `budgetPaise: 0`. The organizer enters all rates and tickets cleanly.
+- **4-Digit PIN per Traveler (Optional/Self-Set):**
+  - Each member can set, change, or clear a 4-digit PIN (stored as SHA-256 hash in `pinHash`, never plaintext).
+  - Selecting a traveler in **"Who are you?"** prompts for their 4-digit PIN if set, or offers a 1-tap **"Set 4-Digit PIN"** setup when switching for the first time.
+- **Sync Status Accuracy (Never Stuck on `Syncing...`):**
+  - Local-first writes commit immediately to `localStorage` + UI state.
+  - Background Firestore sync clears pending status on success; if cloud rules reject or network is offline, status accurately shows `Offline • Saved Locally` or `Local Saved • Sync Pending` (never spinning infinitely).
+- **1-Glance Executive UI:**
+  - High-contrast Himalayan dark glassmorphic aesthetic with scannable hero KPI strips, clear formula pills (`Pkg + GST + Tickets = Total`), progress bars, and minimal text clutter.
+- **Live E2E Verification & Cleanup:**
+  - Verify live on `https://gaurav-m-patil.github.io/Spiti_Trip_Plan/` with real test entries across `Add`, `Pool`, `Balances`, `Ledger`, and `Settings`, confirm `Online • Synced` in Firestore, and delete all test entries afterward so the user starts with a clean production app.

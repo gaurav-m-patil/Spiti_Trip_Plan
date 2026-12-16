@@ -28,6 +28,7 @@ export interface Member {
   initials: string;
   color: string;
   upiId?: string;
+  pinHash?: string;
   sharingTier?: SharingTier;
   customPackagePaise?: number;
   goingTicketPaise?: number;
