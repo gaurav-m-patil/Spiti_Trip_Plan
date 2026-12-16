@@ -137,7 +137,7 @@ export function computeMemberBalances(
       }
     }
 
-    for (const [memberId, sharePaise] of Object.entries(exp.splits)) {
+    for (const [memberId, sharePaise] of Object.entries(exp.splits ?? {})) {
       const target = map.get(memberId);
       if (target && sharePaise > 0) {
         target.fairSharePaise += sharePaise;

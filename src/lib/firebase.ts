@@ -12,7 +12,7 @@ import {
   type Firestore,
   type Unsubscribe
 } from "firebase/firestore";
-import { COLLECTION_NAME, DEFAULT_TRIP_META, META_DOC_ID } from "./constants";
+import { COLLECTION_NAME, DEFAULT_PACKAGE_TIERS, DEFAULT_TRIP_META, META_DOC_ID } from "./constants";
 import type {
   ExpenseDoc,
   KittyContributionDoc,
@@ -90,6 +90,42 @@ export function makeDocId(prefix: "exp" | "stl" | "kit" | "col"): string {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
+function normalizeMeta(raw: unknown): TripMetaDoc {
+  const data = (raw && typeof raw === "object" ? raw : {}) as Partial<TripMetaDoc>;
+  return {
+    ...DEFAULT_TRIP_META,
+    ...data,
+    id: "trip_meta",
+    docType: "meta",
+    members:
+      Array.isArray(data.members) && data.members.length > 0
+        ? data.members
+        : DEFAULT_TRIP_META.members,
+    packageTiers: {
+      ...DEFAULT_PACKAGE_TIERS,
+      ...(data.packageTiers && typeof data.packageTiers === "object" ? data.packageTiers : {})
+    },
+    locations:
+      Array.isArray(data.locations) && data.locations.length > 0
+        ? data.locations
+        : DEFAULT_TRIP_META.locations
+  };
+}
+
+function normalizeExpense(raw: unknown, idFallback?: string): ExpenseDoc {
+  const e = (raw && typeof raw === "object" ? raw : {}) as Partial<ExpenseDoc>;
+  const now = new Date().toISOString();
+  return {
+    ...(e as ExpenseDoc),
+    id: e.id || idFallback || makeDocId("exp"),
+    docType: "expense",
+    splits: e.splits && typeof e.splits === "object" ? e.splits : {},
+    timestamp: e.timestamp || e.createdAt || now,
+    createdAt: e.createdAt || now,
+    updatedAt: e.updatedAt || now
+  };
+}
+
 function loadLocalCache(): Omit<TripStoreSnapshot, "syncStatus" | "pendingCount" | "quotaReads" | "quotaWrites"> {
   try {
     const raw = localStorage.getItem(LS_CACHE_KEY);
@@ -98,8 +134,8 @@ function loadLocalCache(): Omit<TripStoreSnapshot, "syncStatus" | "pendingCount"
     }
     const parsed = JSON.parse(raw);
     return {
-      meta: parsed.meta ?? DEFAULT_TRIP_META,
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+      meta: normalizeMeta(parsed.meta),
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses.map((e: unknown) => normalizeExpense(e)) : [],
       settlements: Array.isArray(parsed.settlements) ? parsed.settlements : [],
       kitty: Array.isArray(parsed.kitty) ? parsed.kitty : [],
       collections: Array.isArray(parsed.collections) ? parsed.collections : []
@@ -232,11 +268,11 @@ export async function subscribeTripStore(
 
         if (docSnap.id === META_DOC_ID || data.docType === "meta") {
           if (!localPendingIds.has(META_DOC_ID)) {
-            meta = { ...(data as TripMetaDoc), id: "trip_meta" };
+            meta = normalizeMeta(data);
           }
         } else if (data.docType === "expense" || docSnap.id.startsWith("exp_")) {
           if (!localPendingIds.has(docSnap.id)) {
-            expenses.push({ ...(data as ExpenseDoc), id: docSnap.id, pendingSync: isPending });
+            expenses.push({ ...normalizeExpense(data, docSnap.id), pendingSync: isPending });
           }
         } else if (data.docType === "settlement" || docSnap.id.startsWith("stl_")) {
           if (!localPendingIds.has(docSnap.id)) {

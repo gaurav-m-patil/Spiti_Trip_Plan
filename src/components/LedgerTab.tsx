@@ -226,7 +226,7 @@ export function LedgerTab({
                   exp.paidBy === "kitty"
                     ? "Common Kitty"
                     : memberMap.get(exp.paidBy)?.name ?? exp.paidBy;
-                const splitCount = Object.keys(exp.splits).length;
+                const splitCount = Object.keys(exp.splits ?? {}).length;
 
                 return (
                   <div key={exp.id} className={`rounded-2xl border p-3.5 transition ${cardBg}`}>
