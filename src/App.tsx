@@ -22,6 +22,7 @@ import {
   removeSettlement,
   saveTripMeta,
   subscribeTripStore,
+  updateMemberInMeta,
   upsertExpense,
   type TripStoreSnapshot
 } from "./lib/firebase";
@@ -135,14 +136,8 @@ export function App() {
   }
 
   async function handleSetMemberPin(memberId: string, pinHash: string) {
-    const nextMeta: TripMetaDoc = {
-      ...store.meta,
-      members: store.meta.members.map((m) =>
-        m.id === memberId ? { ...m, pinHash, mustChangePin: false } : m
-      )
-    };
+    const nextMeta = await updateMemberInMeta(memberId, { pinHash, mustChangePin: false });
     setStore((prev) => ({ ...prev, meta: nextMeta }));
-    await saveTripMeta(nextMeta);
     showToast("Personal 4-digit PIN saved");
   }
 
@@ -199,9 +194,9 @@ export function App() {
     showToast(`Recorded ${formatINR(params.amountPaise)} settlement`);
   }
 
-  async function handleSaveMeta(nextMeta: TripMetaDoc) {
+  async function handleSaveMeta(nextMeta: TripMetaDoc, options?: { replaceAllPins?: boolean }) {
     setStore((prev) => ({ ...prev, meta: nextMeta }));
-    await saveTripMeta(nextMeta);
+    await saveTripMeta(nextMeta, options);
     showToast("Trip settings saved");
   }
 

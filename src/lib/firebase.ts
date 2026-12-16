@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -15,6 +16,7 @@ import { COLLECTION_NAME, DEFAULT_PACKAGE_TIERS, DEFAULT_TRIP_META, META_DOC_ID 
 import type {
   ExpenseDoc,
   KittyContributionDoc,
+  Member,
   SettlementDoc,
   SyncStatus,
   TripCollectionDoc,
@@ -296,7 +298,10 @@ async function syncDelete(docId: string): Promise<void> {
   }
 }
 
-export async function saveTripMeta(meta: TripMetaDoc): Promise<void> {
+export async function saveTripMeta(
+  meta: TripMetaDoc,
+  options?: { replaceAllPins?: boolean }
+): Promise<void> {
   const payload: TripMetaDoc = {
     ...meta,
     id: "trip_meta",
@@ -308,7 +313,73 @@ export async function saveTripMeta(meta: TripMetaDoc): Promise<void> {
   saveLocalCache({ ...cached, meta: payload });
   emitCurrentLocalState();
 
-  await syncSet(META_DOC_ID, payload as unknown as Record<string, unknown>, true);
+  if (!db) return;
+
+  // Unless explicitly resetting defaults, preserve server pinHash/mustChangePin for all members
+  // so editing packages, tickets, or roster on one device never overwrites another member's PIN.
+  let finalPayload = payload;
+  if (!options?.replaceAllPins) {
+    try {
+      const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
+      if (serverSnap.exists()) {
+        const serverMeta = normalizeMeta(serverSnap.data());
+        const serverMap = new Map(serverMeta.members.map((m) => [m.id, m]));
+        finalPayload = {
+          ...payload,
+          members: payload.members.map((m) => {
+            const srv = serverMap.get(m.id);
+            if (!srv) return m;
+            // Keep whichever has mustChangePin === false (already changed), or server's pinHash
+            if (srv.mustChangePin === false && m.mustChangePin !== false) {
+              return { ...m, pinHash: srv.pinHash, mustChangePin: false };
+            }
+            return m;
+          })
+        };
+        saveLocalCache({ ...cached, meta: finalPayload });
+      }
+    } catch {
+      // Offline or unavailable: proceed with local payload
+    }
+  }
+
+  await syncSet(META_DOC_ID, finalPayload as unknown as Record<string, unknown>, true);
+}
+
+export async function updateMemberInMeta(
+  memberId: string,
+  patch: Partial<Member>
+): Promise<TripMetaDoc> {
+  const cached = loadLocalCache();
+  const localNext: TripMetaDoc = {
+    ...cached.meta,
+    members: cached.meta.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
+    updatedAt: new Date().toISOString()
+  };
+  saveLocalCache({ ...cached, meta: localNext });
+  emitCurrentLocalState();
+
+  if (db) {
+    let serverBase = localNext;
+    try {
+      const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
+      if (serverSnap.exists()) {
+        const srv = normalizeMeta(serverSnap.data());
+        serverBase = {
+          ...srv,
+          members: srv.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
+          updatedAt: new Date().toISOString()
+        };
+        saveLocalCache({ ...cached, meta: serverBase });
+      }
+    } catch {
+      // Offline: syncSet will queue localNext
+    }
+    await syncSet(META_DOC_ID, serverBase as unknown as Record<string, unknown>, true);
+    return serverBase;
+  }
+
+  return localNext;
 }
 
 export async function upsertExpense(expense: ExpenseDoc): Promise<void> {

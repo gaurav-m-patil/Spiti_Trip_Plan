@@ -31,7 +31,7 @@ interface SettingsDrawerProps {
   quotaWrites: number;
   isDark: boolean;
   onClose: () => void;
-  onSaveMeta: (nextMeta: TripMetaDoc) => Promise<void>;
+  onSaveMeta: (nextMeta: TripMetaDoc, options?: { replaceAllPins?: boolean }) => Promise<void>;
   onAddKitty: (memberId: string, amountPaise: number, note?: string) => Promise<void>;
   onDeleteKitty: (id: string) => Promise<void>;
 }
@@ -505,11 +505,14 @@ export function SettingsDrawer({
               type="button"
               onClick={async () => {
                 setMembers(DEFAULT_MEMBERS);
-                await onSaveMeta({
-                  ...meta,
-                  members: DEFAULT_MEMBERS,
-                  packageTiers: DEFAULT_PACKAGE_TIERS
-                });
+                await onSaveMeta(
+                  {
+                    ...meta,
+                    members: DEFAULT_MEMBERS,
+                    packageTiers: DEFAULT_PACKAGE_TIERS
+                  },
+                  { replaceAllPins: true }
+                );
                 onClose();
               }}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition active:scale-95 ${

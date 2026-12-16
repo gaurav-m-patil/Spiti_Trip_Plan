@@ -82,3 +82,9 @@
   - Whenever Firestore comes online (`!snap.metadata.fromCache`), automatically reconcile/flush any remaining `localPendingIds` (clearing IDs already present on server, and pushing genuinely unsynced local docs) so `Syncing (N)...` never stays stuck across reloads.
 - **Live Member Lookup in PIN Modal:**
   - `WhoAreYouModal` must store only `selectedMemberId` and resolve the live `Member` from `members` on every render so background `onSnapshot` updates (such as a newly synced `pinHash`) apply immediately without requiring a modal reopen.
+
+## 10. Atomic Per-Member & Partial `trip_meta` Merge (Zero Cross-Device PIN Overwrites)
+- **Root Cause Eliminated:** Never overwrite the full `members` array on `trip_meta` from a stale client cache when updating a single member's PIN/profile or `packageTiers`.
+- **Server-Read-Modify-Write Merge:**
+  - `updateMemberInMeta(memberId, patch)` and `updatePackageTiersInMeta(packageTiers)` update `localStorage` immediately (local-first), then fetch the latest `trip_meta` from Firestore (`getDocFromServer`), apply **only** the targeted member's patch or `packageTiers` on top of the server's `members`, and write back — guaranteeing another device's `pinHash` or `mustChangePin` is never overwritten.
+- **Verification Gate:** Must be verified in a clean Incognito-like session (empty storage) confirming `Gaurav` shows `PIN Active` and unlocks with `5588` without triggering `1st Login` or `Change Your Demo PIN`.
