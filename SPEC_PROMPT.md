@@ -74,3 +74,11 @@
 - **Security & Clean State:**
   - All PINs remain SHA-256 hashed (`pinHash`, demo PIN `1234`, `mustChangePin: true`).
   - Only Admin (`Gaurav`) has access to **Reset Defaults** and **Organizer Trip Controls**; other travelers only have **Refresh App** and their own private profile settings.
+
+## 9. Cross-Device PIN Sync, Timestamp-Aware Merge & Auto-Flush (Local-First)
+- **Timestamp-Aware `trip_meta` Merge:**
+  - Never let a stale local pending `trip_meta` block a newer `trip_meta` from Firestore. When `!snap.metadata.fromCache`, compare `server.updatedAt` vs `local.updatedAt`: if server is newer or equal, adopt server `trip_meta` (including updated `pinHash` and `mustChangePin`) and clear `trip_meta` from the pending queue.
+- **Automatic Pending Queue Flush on Reconnect:**
+  - Whenever Firestore comes online (`!snap.metadata.fromCache`), automatically reconcile/flush any remaining `localPendingIds` (clearing IDs already present on server, and pushing genuinely unsynced local docs) so `Syncing (N)...` never stays stuck across reloads.
+- **Live Member Lookup in PIN Modal:**
+  - `WhoAreYouModal` must store only `selectedMemberId` and resolve the live `Member` from `members` on every render so background `onSnapshot` updates (such as a newly synced `pinHash`) apply immediately without requiring a modal reopen.

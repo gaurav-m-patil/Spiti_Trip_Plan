@@ -24,7 +24,7 @@ export function WhoAreYouModal({
   onClose,
   canDismiss
 }: WhoAreYouModalProps) {
-  const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [step, setStep] = useState<"verify" | "force-change">("verify");
   const [pinInput, setPinInput] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -34,11 +34,15 @@ export function WhoAreYouModal({
 
   if (!open) return null;
 
+  const selectedMember = selectedMemberId
+    ? members.find((m) => m.id === selectedMemberId) ?? null
+    : null;
+
   const isFirstLogin = (m: Member) =>
     m.mustChangePin === true || !m.pinHash || m.pinHash === DEMO_PIN_HASH;
 
   function handlePickMember(m: Member) {
-    setSelectedMember(m);
+    setSelectedMemberId(m.id);
     setStep("verify");
     setPinInput("");
     setNewPin("");
@@ -71,7 +75,7 @@ export function WhoAreYouModal({
       }
 
       onSelect(selectedMember.id);
-      setSelectedMember(null);
+      setSelectedMemberId(null);
     } finally {
       setBusy(false);
     }
@@ -99,7 +103,7 @@ export function WhoAreYouModal({
       const hashed = await hashPin(newPin);
       await onSetMemberPin(selectedMember.id, hashed);
       onSelect(selectedMember.id);
-      setSelectedMember(null);
+      setSelectedMemberId(null);
       setStep("verify");
     } finally {
       setBusy(false);
@@ -111,7 +115,7 @@ export function WhoAreYouModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-md sm:items-center"
       onClick={() => {
         if (canDismiss) {
-          setSelectedMember(null);
+          setSelectedMemberId(null);
           setStep("verify");
           onClose?.();
         }
@@ -190,7 +194,7 @@ export function WhoAreYouModal({
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedMember(null);
+                  setSelectedMemberId(null);
                   setError(null);
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-200"

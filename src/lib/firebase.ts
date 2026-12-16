@@ -51,6 +51,7 @@ let db: Firestore | null = null;
 let quotaReads = 0;
 let quotaWrites = 0;
 let lastCloudWriteError = false;
+let flushingPending = false;
 let activeListener: ((snap: TripStoreSnapshot) => void) | null = null;
 
 function getPendingIds(): Set<string> {
@@ -251,55 +252,111 @@ export async function subscribeTripStore(
 
       const prevLocal = loadLocalCache();
       const localPendingIds = getPendingIds();
+      const isServerSnap = !snap.metadata.fromCache;
 
       let meta: TripMetaDoc = localPendingIds.has(META_DOC_ID) ? prevLocal.meta : cached.meta;
       const expenses: ExpenseDoc[] = [];
       const settlements: SettlementDoc[] = [];
       const kitty: KittyContributionDoc[] = [];
       const collections: TripCollectionDoc[] = [];
-      let pendingCount = localPendingIds.size;
+      const serverDocIds = new Set<string>();
+      let pendingCount = 0;
 
       snap.forEach((docSnap) => {
+        serverDocIds.add(docSnap.id);
         const data = docSnap.data();
         const isPending = docSnap.metadata.hasPendingWrites || localPendingIds.has(docSnap.id);
-        if (docSnap.metadata.hasPendingWrites && !localPendingIds.has(docSnap.id)) {
-          pendingCount++;
-        }
 
         if (docSnap.id === META_DOC_ID || data.docType === "meta") {
-          if (!localPendingIds.has(META_DOC_ID)) {
-            meta = normalizeMeta(data);
+          const serverMeta = normalizeMeta(data);
+          const localUpdated = prevLocal.meta.updatedAt || "";
+          const serverUpdated = serverMeta.updatedAt || "";
+
+          if (!localPendingIds.has(META_DOC_ID) || (isServerSnap && serverUpdated >= localUpdated)) {
+            meta = serverMeta;
+            if (isServerSnap && localPendingIds.has(META_DOC_ID)) {
+              clearPendingId(META_DOC_ID);
+              localPendingIds.delete(META_DOC_ID);
+            }
           }
         } else if (data.docType === "expense" || docSnap.id.startsWith("exp_")) {
-          if (!localPendingIds.has(docSnap.id)) {
-            expenses.push({ ...normalizeExpense(data, docSnap.id), pendingSync: isPending });
+          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
+            if (isServerSnap && localPendingIds.has(docSnap.id)) {
+              clearPendingId(docSnap.id);
+              localPendingIds.delete(docSnap.id);
+            }
+            expenses.push({ ...normalizeExpense(data, docSnap.id), pendingSync: docSnap.metadata.hasPendingWrites });
           }
         } else if (data.docType === "settlement" || docSnap.id.startsWith("stl_")) {
-          if (!localPendingIds.has(docSnap.id)) {
+          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
+            if (isServerSnap && localPendingIds.has(docSnap.id)) {
+              clearPendingId(docSnap.id);
+              localPendingIds.delete(docSnap.id);
+            }
             settlements.push({ ...(data as SettlementDoc), id: docSnap.id, pendingSync: isPending });
           }
         } else if (data.docType === "kitty" || docSnap.id.startsWith("kit_")) {
-          if (!localPendingIds.has(docSnap.id)) {
+          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
+            if (isServerSnap && localPendingIds.has(docSnap.id)) {
+              clearPendingId(docSnap.id);
+              localPendingIds.delete(docSnap.id);
+            }
             kitty.push({ ...(data as KittyContributionDoc), id: docSnap.id, pendingSync: isPending });
           }
         } else if (data.docType === "collection" || docSnap.id.startsWith("col_")) {
-          if (!localPendingIds.has(docSnap.id)) {
+          if (!localPendingIds.has(docSnap.id) || isServerSnap) {
+            if (isServerSnap && localPendingIds.has(docSnap.id)) {
+              clearPendingId(docSnap.id);
+              localPendingIds.delete(docSnap.id);
+            }
             collections.push({ ...(data as TripCollectionDoc), id: docSnap.id, pendingSync: isPending });
           }
+        }
+
+        if (docSnap.metadata.hasPendingWrites) {
+          pendingCount++;
         }
       });
 
       for (const e of prevLocal.expenses) {
-        if (localPendingIds.has(e.id)) expenses.push({ ...e, pendingSync: true });
+        if (localPendingIds.has(e.id) && !serverDocIds.has(e.id)) expenses.push({ ...e, pendingSync: true });
       }
       for (const s of prevLocal.settlements) {
-        if (localPendingIds.has(s.id)) settlements.push({ ...s, pendingSync: true });
+        if (localPendingIds.has(s.id) && !serverDocIds.has(s.id)) settlements.push({ ...s, pendingSync: true });
       }
       for (const k of prevLocal.kitty) {
-        if (localPendingIds.has(k.id)) kitty.push({ ...k, pendingSync: true });
+        if (localPendingIds.has(k.id) && !serverDocIds.has(k.id)) kitty.push({ ...k, pendingSync: true });
       }
       for (const c of prevLocal.collections) {
-        if (localPendingIds.has(c.id)) collections.push({ ...c, pendingSync: true });
+        if (localPendingIds.has(c.id) && !serverDocIds.has(c.id)) collections.push({ ...c, pendingSync: true });
+      }
+
+      pendingCount += localPendingIds.size;
+
+      // Auto-flush any remaining local-only pending docs when connected to server
+      if (isServerSnap && localPendingIds.size > 0 && !flushingPending) {
+        flushingPending = true;
+        void (async () => {
+          try {
+            if (localPendingIds.has(META_DOC_ID)) {
+              await syncSet(META_DOC_ID, prevLocal.meta as unknown as Record<string, unknown>, true);
+            }
+            for (const e of prevLocal.expenses) {
+              if (localPendingIds.has(e.id)) await syncSet(e.id, e as unknown as Record<string, unknown>);
+            }
+            for (const s of prevLocal.settlements) {
+              if (localPendingIds.has(s.id)) await syncSet(s.id, s as unknown as Record<string, unknown>);
+            }
+            for (const k of prevLocal.kitty) {
+              if (localPendingIds.has(k.id)) await syncSet(k.id, k as unknown as Record<string, unknown>);
+            }
+            for (const c of prevLocal.collections) {
+              if (localPendingIds.has(c.id)) await syncSet(c.id, c as unknown as Record<string, unknown>);
+            }
+          } finally {
+            flushingPending = false;
+          }
+        })();
       }
 
       expenses.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
