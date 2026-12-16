@@ -7,6 +7,7 @@ interface WhoAreYouModalProps {
   open: boolean;
   members: Member[];
   currentUserId: string;
+  cloudLoaded?: boolean;
   isDark: boolean;
   onSelect: (memberId: string) => void;
   onSetMemberPin: (memberId: string, pinHash: string) => Promise<void>;
@@ -18,6 +19,7 @@ export function WhoAreYouModal({
   open,
   members,
   currentUserId,
+  cloudLoaded = true,
   isDark,
   onSelect,
   onSetMemberPin,
@@ -143,6 +145,11 @@ export function WhoAreYouModal({
               </div>
             </div>
 
+            {!cloudLoaded ? (
+              <div className="py-8 text-center text-xs text-cyan-400">
+                Syncing latest profiles &amp; PINs...
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-2.5">
               {members.map((m) => {
                 const active = m.id === currentUserId;
@@ -187,6 +194,7 @@ export function WhoAreYouModal({
                 );
               })}
             </div>
+            )}
           </>
         ) : step === "verify" ? (
           <form onSubmit={handleVerifySubmit} className="space-y-4">

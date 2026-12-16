@@ -1,5 +1,4 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously } from "firebase/auth";
 import {
   collection,
   deleteDoc,
@@ -41,6 +40,7 @@ export interface TripStoreSnapshot {
   kitty: KittyContributionDoc[];
   collections: TripCollectionDoc[];
   syncStatus: SyncStatus;
+  cloudLoaded: boolean;
   pendingCount: number;
   quotaReads: number;
   quotaWrites: number;
@@ -127,7 +127,7 @@ function normalizeExpense(raw: unknown, idFallback?: string): ExpenseDoc {
   };
 }
 
-function loadLocalCache(): Omit<TripStoreSnapshot, "syncStatus" | "pendingCount" | "quotaReads" | "quotaWrites"> {
+function loadLocalCache(): Omit<TripStoreSnapshot, "syncStatus" | "cloudLoaded" | "pendingCount" | "quotaReads" | "quotaWrites"> {
   try {
     const raw = localStorage.getItem(LS_CACHE_KEY);
     if (!raw) {
@@ -168,13 +168,14 @@ function resolveSyncStatus(pendingCount: number, hasPendingWrites = false): Sync
   return "online-synced";
 }
 
-function emitCurrentLocalState() {
+function emitCurrentLocalState(cloudLoaded = true) {
   if (!activeListener) return;
   const cached = loadLocalCache();
   const pendingIds = getPendingIds();
   activeListener({
     ...cached,
     syncStatus: resolveSyncStatus(pendingIds.size, false),
+    cloudLoaded,
     pendingCount: pendingIds.size,
     quotaReads,
     quotaWrites
@@ -205,10 +206,13 @@ export async function subscribeTripStore(
   const cached = loadLocalCache();
   const initialPending = getPendingIds().size;
 
+  const hasLocalCache = Boolean(localStorage.getItem(LS_CACHE_KEY));
+
   // Emit cached data immediately for 0ms local-first startup
   onChange({
     ...cached,
     syncStatus: resolveSyncStatus(initialPending, false),
+    cloudLoaded: hasLocalCache,
     pendingCount: initialPending,
     quotaReads,
     quotaWrites
@@ -219,6 +223,7 @@ export async function subscribeTripStore(
     onChange({
       ...cached,
       syncStatus: "local-only",
+      cloudLoaded: true,
       pendingCount: initialPending,
       quotaReads,
       quotaWrites
@@ -226,18 +231,6 @@ export async function subscribeTripStore(
     return () => {
       activeListener = null;
     };
-  }
-
-  const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
-  if (app && isOnline) {
-    try {
-      const auth = getAuth(app);
-      if (!auth.currentUser) {
-        await signInAnonymously(auth);
-      }
-    } catch {
-      // Anonymous auth optional; rules do not require it
-    }
   }
 
   const colRef = collection(firestore, COLLECTION_NAME);
@@ -370,6 +363,7 @@ export async function subscribeTripStore(
       onChange({
         ...nextData,
         syncStatus: resolveSyncStatus(pendingCount, snap.metadata.hasPendingWrites),
+        cloudLoaded: !snap.metadata.fromCache || hasLocalCache || snap.size > 0,
         pendingCount,
         quotaReads,
         quotaWrites

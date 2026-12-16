@@ -39,6 +39,7 @@ export function App() {
     kitty: [],
     collections: [],
     syncStatus: "syncing",
+    cloudLoaded: false,
     pendingCount: 0,
     quotaReads: 0,
     quotaWrites: 0
@@ -420,6 +421,7 @@ export function App() {
         open={showUserModal}
         members={members}
         currentUserId={activeMember.id}
+        cloudLoaded={store.cloudLoaded || store.syncStatus === "offline-saved" || store.syncStatus === "local-only"}
         isDark={isDark}
         onSelect={handleSelectUser}
         onSetMemberPin={handleSetMemberPin}
