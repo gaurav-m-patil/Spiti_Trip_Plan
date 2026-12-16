@@ -132,12 +132,12 @@ export function App() {
     const nextMeta: TripMetaDoc = {
       ...store.meta,
       members: store.meta.members.map((m) =>
-        m.id === memberId ? { ...m, pinHash } : m
+        m.id === memberId ? { ...m, pinHash, mustChangePin: false } : m
       )
     };
     setStore((prev) => ({ ...prev, meta: nextMeta }));
     await saveTripMeta(nextMeta);
-    showToast("4-digit PIN saved");
+    showToast("Personal 4-digit PIN saved");
   }
 
   async function handleSaveExpense(
@@ -400,6 +400,7 @@ export function App() {
       <SettingsDrawer
         open={showSettings}
         meta={store.meta}
+        currentUser={activeMember}
         kitty={store.kitty}
         kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
         kittySpentPaise={balanceSummary.kittySpentPaise}

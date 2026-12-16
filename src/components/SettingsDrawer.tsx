@@ -1,13 +1,28 @@
 import { useEffect, useState } from "react";
-import { Database, KeyRound, Plus, RefreshCw, RotateCcw, Trash2, UserPlus, Users, Wallet, X } from "lucide-react";
+import {
+  Database,
+  KeyRound,
+  Lock,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  Trash2,
+  User,
+  UserPlus,
+  Users,
+  Wallet,
+  X
+} from "lucide-react";
 import { DEFAULT_MEMBERS, DEFAULT_PACKAGE_TIERS, MEMBER_COLOR_PALETTE } from "../lib/constants";
 import { formatINR, toPaise } from "../lib/currency";
-import { hashPin } from "../lib/pin";
+import { DEMO_PIN, DEMO_PIN_HASH, hashPin } from "../lib/pin";
 import type { KittyContributionDoc, Member, TripMetaDoc } from "../types/trip";
 
 interface SettingsDrawerProps {
   open: boolean;
   meta: TripMetaDoc;
+  currentUser: Member;
   kitty: KittyContributionDoc[];
   kittyTotalInPaise: number;
   kittySpentPaise: number;
@@ -24,6 +39,7 @@ interface SettingsDrawerProps {
 export function SettingsDrawer({
   open,
   meta,
+  currentUser,
   kitty,
   kittyTotalInPaise,
   kittySpentPaise,
@@ -36,52 +52,135 @@ export function SettingsDrawer({
   onAddKitty,
   onDeleteKitty
 }: SettingsDrawerProps) {
+  const isOrganizer = currentUser.role === "organizer" || currentUser.id === "m1";
+
+  // My Profile state (scoped strictly to currentUser)
+  const [myName, setMyName] = useState(currentUser.name);
+  const [myInitials, setMyInitials] = useState(currentUser.initials);
+  const [myUpiId, setMyUpiId] = useState(currentUser.upiId ?? "");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  // Organizer-only state
   const [members, setMembers] = useState<Member[]>(meta.members);
   const [budgetInput, setBudgetInput] = useState(String(meta.budgetPaise / 100));
-  const [kittyMemberId, setKittyMemberId] = useState(meta.members[0]?.id ?? "m1");
+
+  // Common Kitty
+  const [kittyMemberId, setKittyMemberId] = useState(currentUser.id);
   const [kittyAmountInput, setKittyAmountInput] = useState("5000");
-  const [savingMeta, setSavingMeta] = useState(false);
-  const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setMyName(currentUser.name);
+    setMyInitials(currentUser.initials);
+    setMyUpiId(currentUser.upiId ?? "");
+    setNewPin("");
+    setConfirmPin("");
+    setPinError(null);
     setMembers(meta.members);
     setBudgetInput(String(meta.budgetPaise / 100));
-  }, [meta]);
+    setKittyMemberId(currentUser.id);
+  }, [currentUser, meta, open]);
 
   if (!open) return null;
 
-  async function handleSaveMeta(e: React.FormEvent) {
+  async function handleSaveMyProfile(e: React.FormEvent) {
     e.preventDefault();
-    setSavingMeta(true);
+    setPinError(null);
+
+    let updatedPinHash = currentUser.pinHash;
+    let updatedMustChange = currentUser.mustChangePin;
+
+    if (newPin.length > 0 || confirmPin.length > 0) {
+      if (!/^\d{4}$/.test(newPin)) {
+        setPinError("New PIN must be 4 digits");
+        return;
+      }
+      if (newPin === DEMO_PIN) {
+        setPinError("Personal PIN cannot be 1234");
+        return;
+      }
+      if (newPin !== confirmPin) {
+        setPinError("New PIN and Confirm PIN do not match");
+        return;
+      }
+      updatedPinHash = await hashPin(newPin);
+      updatedMustChange = false;
+    }
+
+    setSaving(true);
     try {
-      const updatedMembers = await Promise.all(
-        members.map(async (m) => {
-          const draftPin = pinDrafts[m.id]?.trim() ?? "";
-          let nextPinHash = m.pinHash;
-          if (/^\d{4}$/.test(draftPin)) {
-            nextPinHash = await hashPin(draftPin);
-          }
-          const cleanMember: Member = {
-            ...m,
-            name: m.name.trim() || m.id,
-            initials: (m.initials.trim() || m.name.slice(0, 2)).toUpperCase().slice(0, 2),
-            upiId: m.upiId?.trim() ?? ""
-          };
-          if (nextPinHash) cleanMember.pinHash = nextPinHash;
-          else delete cleanMember.pinHash;
-          return cleanMember;
-        })
+      const nextMembers = meta.members.map((m) =>
+        m.id === currentUser.id
+          ? {
+              ...m,
+              name: myName.trim() || m.name,
+              initials: (myInitials.trim() || myName.slice(0, 2)).toUpperCase().slice(0, 2),
+              upiId: myUpiId.trim(),
+              pinHash: updatedPinHash,
+              mustChangePin: updatedMustChange
+            }
+          : m
       );
-      await onSaveMeta({
-        ...meta,
-        members: updatedMembers,
-        budgetPaise: Math.max(0, toPaise(parseFloat(budgetInput) || 0))
-      });
-      setPinDrafts({});
+      await onSaveMeta({ ...meta, members: nextMembers });
+      setNewPin("");
+      setConfirmPin("");
       onClose();
     } finally {
-      setSavingMeta(false);
+      setSaving(false);
     }
+  }
+
+  async function handleSaveOrganizerSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isOrganizer) return;
+    setSaving(true);
+    try {
+      const nextMembers = members.map((m) => ({
+        ...m,
+        name: m.name.trim() || m.id,
+        initials: (m.initials.trim() || m.name.slice(0, 2)).toUpperCase().slice(0, 2),
+        pinHash: m.pinHash || DEMO_PIN_HASH,
+        mustChangePin: m.mustChangePin ?? true
+      }));
+      await onSaveMeta({
+        ...meta,
+        members: nextMembers,
+        budgetPaise: Math.max(0, toPaise(parseFloat(budgetInput) || 0))
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleAddMember() {
+    if (!isOrganizer) return;
+    const nextNum = members.length + 1;
+    const id = `m_${Date.now().toString(36).slice(-4)}`;
+    const color = MEMBER_COLOR_PALETTE[(nextNum - 1) % MEMBER_COLOR_PALETTE.length];
+    setMembers((prev) => [
+      ...prev,
+      {
+        id,
+        name: `Traveler ${nextNum}`,
+        initials: `T${nextNum}`,
+        color,
+        role: "member",
+        upiId: "",
+        pinHash: DEMO_PIN_HASH,
+        mustChangePin: true,
+        sharingTier: "3-sharing",
+        goingTicketPaise: 0,
+        returnTicketPaise: 0
+      }
+    ]);
+  }
+
+  function handleRemoveMember(id: string) {
+    if (!isOrganizer || members.length <= 2 || id === currentUser.id) return;
+    setMembers((prev) => prev.filter((m) => m.id !== id));
   }
 
   async function handleAddKitty(e: React.FormEvent) {
@@ -92,42 +191,32 @@ export function SettingsDrawer({
     setKittyAmountInput("");
   }
 
-  function handleAddMember() {
-    const nextNum = members.length + 1;
-    const id = `m_${Date.now().toString(36).slice(-4)}`;
-    const color = MEMBER_COLOR_PALETTE[(nextNum - 1) % MEMBER_COLOR_PALETTE.length];
-    setMembers((prev) => [
-      ...prev,
-      {
-        id,
-        name: `Friend ${nextNum}`,
-        initials: `F${nextNum}`,
-        color,
-        upiId: "",
-        sharingTier: "3-sharing",
-        ticketPaise: 0
-      }
-    ]);
-  }
-
-  function handleRemoveMember(id: string) {
-    if (members.length <= 2) return;
-    setMembers((prev) => prev.filter((m) => m.id !== id));
-  }
-
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-md"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={`h-full w-full max-w-md overflow-y-auto border-l p-5 shadow-2xl ${
-          isDark ? "border-slate-800 bg-slate-950 text-slate-100" : "border-slate-200 bg-white text-slate-900"
+          isDark ? "border-white/10 bg-[#0b1220] text-slate-100" : "border-slate-200 bg-white text-slate-900"
         }`}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-bold">Trip Settings & Common Kitty</h2>
+          <div className="flex items-center gap-2">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-slate-950"
+              style={{ backgroundColor: currentUser.color }}
+            >
+              {currentUser.initials}
+            </span>
+            <div>
+              <h2 className="text-sm font-bold">{currentUser.name}&apos;s Settings</h2>
+              <p className="text-[10px] text-slate-400">
+                {isOrganizer ? "Organizer Account • Full Trip Controls" : "Private Profile & Security"}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -137,7 +226,98 @@ export function SettingsDrawer({
           </button>
         </div>
 
-        {/* Common Cash Pool (Kitty) */}
+        {/* 1. My Profile & Security (Strictly scoped to currentUser) */}
+        <form
+          onSubmit={handleSaveMyProfile}
+          className={`mb-5 space-y-3 rounded-2xl border p-4 ${
+            isDark ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 text-xs font-bold text-cyan-400">
+            <User className="h-4 w-4" /> My Profile &amp; 4-Digit PIN
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={myName}
+              placeholder="My Name"
+              onChange={(e) => setMyName(e.target.value)}
+              className={`flex-1 rounded-xl border px-3 py-2 text-xs font-semibold outline-none ${
+                isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+              }`}
+            />
+            <input
+              type="text"
+              maxLength={2}
+              value={myInitials}
+              placeholder="IN"
+              onChange={(e) => setMyInitials(e.target.value)}
+              className={`w-14 rounded-xl border px-2 py-2 text-center text-xs font-bold uppercase outline-none ${
+                isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+              }`}
+            />
+          </div>
+
+          <input
+            type="text"
+            value={myUpiId}
+            placeholder="My UPI ID (e.g. gaurav@okaxis)"
+            onChange={(e) => setMyUpiId(e.target.value)}
+            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+              isDark ? "border-white/10 bg-slate-950 text-slate-200" : "border-slate-200 bg-white"
+            }`}
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={newPin}
+                placeholder="New 4-digit PIN"
+                onChange={(e) => {
+                  setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setPinError(null);
+                }}
+                className={`w-full rounded-xl border py-2 pl-8 pr-2 text-xs outline-none ${
+                  isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+                }`}
+              />
+            </div>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={confirmPin}
+                placeholder="Confirm PIN"
+                onChange={(e) => {
+                  setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setPinError(null);
+                }}
+                className={`w-full rounded-xl border py-2 pl-8 pr-2 text-xs outline-none ${
+                  isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+                }`}
+              />
+            </div>
+          </div>
+
+          {pinError && <p className="text-xs font-semibold text-rose-400">{pinError}</p>}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-2.5 text-xs font-bold text-slate-950"
+          >
+            {saving ? "Saving..." : "Save My Profile"}
+          </button>
+        </form>
+
+        {/* 2. Common Cash Pool (Kitty) */}
         <div className={`mb-5 rounded-2xl border p-4 ${isDark ? "border-emerald-500/25 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50/50"}`}>
           <div className="mb-2 flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
@@ -156,10 +336,10 @@ export function SettingsDrawer({
               value={kittyMemberId}
               onChange={(e) => setKittyMemberId(e.target.value)}
               className={`rounded-xl border px-2 py-1.5 text-xs outline-none ${
-                isDark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+                isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-white"
               }`}
             >
-              {members.map((m) => (
+              {meta.members.map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </select>
@@ -170,7 +350,7 @@ export function SettingsDrawer({
               value={kittyAmountInput}
               onChange={(e) => setKittyAmountInput(e.target.value)}
               className={`w-24 rounded-xl border px-2.5 py-1.5 text-xs font-semibold tabular-nums outline-none ${
-                isDark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+                isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-white"
               }`}
             />
             <button
@@ -184,7 +364,7 @@ export function SettingsDrawer({
           {kitty.length > 0 && (
             <div className="mt-3 space-y-1.5">
               {kitty.map((k) => {
-                const name = members.find((m) => m.id === k.memberId)?.name ?? k.memberId;
+                const name = meta.members.find((m) => m.id === k.memberId)?.name ?? k.memberId;
                 return (
                   <div
                     key={k.id}
@@ -209,143 +389,99 @@ export function SettingsDrawer({
           )}
         </div>
 
-        {/* Members & Budget */}
-        <form onSubmit={handleSaveMeta} className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-              <Users className="h-3.5 w-3.5" /> {members.length} Travelers & UPI IDs
-            </div>
-            <button
-              type="button"
-              onClick={handleAddMember}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300"
-            >
-              <UserPlus className="h-3.5 w-3.5" /> Add Person
-            </button>
-          </div>
-
-          {members.map((m, idx) => (
-            <div
-              key={m.id}
-              className={`space-y-2 rounded-xl border p-3 ${
-                isDark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-50"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={m.name}
-                  placeholder="Name"
-                  onChange={(e) =>
-                    setMembers((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
-                    )
-                  }
-                  className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${
-                    isDark ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
-                />
-                <input
-                  type="text"
-                  maxLength={2}
-                  value={m.initials}
-                  placeholder="IN"
-                  onChange={(e) =>
-                    setMembers((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, initials: e.target.value } : item))
-                    )
-                  }
-                  className={`w-14 rounded-lg border px-2 py-1.5 text-center text-xs font-bold uppercase outline-none ${
-                    isDark ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
-                />
-                {members.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveMember(m.id)}
-                    aria-label="Remove traveler"
-                    className="rounded-lg p-1.5 text-slate-500 hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
+        {/* 3. Organizer-Only Trip Controls (Hidden from non-organizers; no other member's PIN/UPI exposed) */}
+        {isOrganizer && (
+          <form
+            onSubmit={handleSaveOrganizerSettings}
+            className={`mb-5 space-y-3 rounded-2xl border p-4 ${
+              isDark ? "border-amber-500/25 bg-amber-500/5" : "border-amber-200 bg-amber-50/40"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                <Shield className="h-4 w-4" /> Organizer Trip Controls
               </div>
-              <input
-                type="text"
-                value={m.upiId ?? ""}
-                placeholder="Optional UPI ID (e.g. name@okaxis)"
-                onChange={(e) =>
-                  setMembers((prev) =>
-                    prev.map((item, i) => (i === idx ? { ...item, upiId: e.target.value } : item))
-                  )
-                }
-                className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none ${
-                  isDark ? "border-slate-800 bg-slate-950 text-slate-300" : "border-slate-200 bg-white"
-                }`}
-              />
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+              <button
+                type="button"
+                onClick={handleAddMember}
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300"
+              >
+                <UserPlus className="h-3.5 w-3.5" /> Add Person
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-slate-400">
+                <Users className="h-3 w-3" /> Group Roster ({members.length})
+              </div>
+              {members.map((m, idx) => (
+                <div key={m.id} className="flex items-center gap-2">
                   <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    value={pinDrafts[m.id] ?? ""}
-                    placeholder={m.pinHash ? "New 4-digit PIN (PIN set)" : "Set 4-digit PIN"}
+                    type="text"
+                    value={m.name}
                     onChange={(e) =>
-                      setPinDrafts((prev) => ({
-                        ...prev,
-                        [m.id]: e.target.value.replace(/\D/g, "").slice(0, 4)
-                      }))
-                    }
-                    className={`w-full rounded-lg border py-1.5 pl-7 pr-2.5 text-xs outline-none ${
-                      isDark ? "border-slate-800 bg-slate-950 text-slate-300" : "border-slate-200 bg-white"
-                    }`}
-                  />
-                </div>
-                {m.pinHash && (
-                  <button
-                    type="button"
-                    onClick={() =>
                       setMembers((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, pinHash: undefined } : item))
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
                       )
                     }
-                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-300"
-                  >
-                    Clear PIN
-                  </button>
-                )}
-              </div>
+                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${
+                      isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+                    }`}
+                  />
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={m.initials}
+                    onChange={(e) =>
+                      setMembers((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, initials: e.target.value } : item))
+                      )
+                    }
+                    className={`w-12 rounded-lg border px-2 py-1.5 text-center text-xs font-bold uppercase outline-none ${
+                      isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+                    }`}
+                  />
+                  {members.length > 2 && m.id !== currentUser.id && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMember(m.id)}
+                      aria-label="Remove traveler"
+                      className="rounded-lg p-1.5 text-slate-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
 
-          <div>
-            <label className="block text-[11px] font-semibold uppercase text-slate-400">
-              Total Group Trip Budget (₹)
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={budgetInput}
-              onChange={(e) => setBudgetInput(e.target.value)}
-              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums outline-none ${
-                isDark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-slate-50"
-              }`}
-            />
-          </div>
+            <div>
+              <label className="block text-[10px] font-semibold uppercase text-slate-400">
+                Total Group Trip Budget (₹)
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums outline-none ${
+                  isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
+                }`}
+              />
+            </div>
 
-          <button
-            type="submit"
-            disabled={savingMeta}
-            className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-2.5 text-sm font-bold text-slate-950"
-          >
-            {savingMeta ? "Saving..." : "Save Settings"}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={saving}
+              className="w-full rounded-xl bg-amber-400 py-2 text-xs font-bold text-slate-950"
+            >
+              {saving ? "Saving..." : "Save Trip Roster & Budget"}
+            </button>
+          </form>
+        )}
 
-        {/* App Update & Reset Defaults */}
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        {/* App Update & Reset Defaults (Reset Defaults is Organizer-only) */}
+        <div className={`grid gap-2 ${isOrganizer ? "grid-cols-2" : "grid-cols-1"}`}>
           <button
             type="button"
             onClick={async () => {
@@ -358,33 +494,35 @@ export function SettingsDrawer({
               window.location.reload();
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition active:scale-95 ${
-              isDark ? "border-slate-800 bg-slate-900 text-cyan-300" : "border-slate-200 bg-slate-100 text-cyan-700"
+              isDark ? "border-white/10 bg-white/5 text-cyan-300" : "border-slate-200 bg-slate-100 text-cyan-700"
             }`}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh App
           </button>
 
-          <button
-            type="button"
-            onClick={async () => {
-              setMembers(DEFAULT_MEMBERS);
-              await onSaveMeta({
-                ...meta,
-                members: DEFAULT_MEMBERS,
-                packageTiers: DEFAULT_PACKAGE_TIERS
-              });
-              onClose();
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition active:scale-95 ${
-              isDark ? "border-slate-800 bg-slate-900 text-amber-300" : "border-slate-200 bg-slate-100 text-amber-700"
-            }`}
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
-          </button>
+          {isOrganizer && (
+            <button
+              type="button"
+              onClick={async () => {
+                setMembers(DEFAULT_MEMBERS);
+                await onSaveMeta({
+                  ...meta,
+                  members: DEFAULT_MEMBERS,
+                  packageTiers: DEFAULT_PACKAGE_TIERS
+                });
+                onClose();
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition active:scale-95 ${
+                isDark ? "border-white/10 bg-white/5 text-amber-300" : "border-slate-200 bg-slate-100 text-amber-700"
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
+            </button>
+          )}
         </div>
 
         {/* Spark Quota Telemetry */}
-        <div className={`mt-3 rounded-xl border p-3 text-[11px] ${isDark ? "border-slate-800 bg-slate-900/40 text-slate-400" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
+        <div className={`mt-3 rounded-xl border p-3 text-[11px] ${isDark ? "border-white/10 bg-white/[0.02] text-slate-400" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
           <div className="flex items-center gap-1.5 font-semibold">
             <Database className="h-3.5 w-3.5 text-cyan-400" /> Firestore Quota (GP_SPT_expenses)
           </div>

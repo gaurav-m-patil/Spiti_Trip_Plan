@@ -27,8 +27,10 @@ export interface Member {
   name: string;
   initials: string;
   color: string;
+  role?: "organizer" | "member";
   upiId?: string;
   pinHash?: string;
+  mustChangePin?: boolean;
   sharingTier?: SharingTier;
   customPackagePaise?: number;
   goingTicketPaise?: number;

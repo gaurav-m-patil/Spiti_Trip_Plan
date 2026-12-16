@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Check, KeyRound, Lock, ShieldCheck, UserCheck } from "lucide-react";
-import { hashPin, verifyPin } from "../lib/pin";
+import { ArrowLeft, Check, KeyRound, Lock, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
+import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../lib/pin";
 import type { Member } from "../types/trip";
 
 interface WhoAreYouModalProps {
@@ -25,19 +25,28 @@ export function WhoAreYouModal({
   canDismiss
 }: WhoAreYouModalProps) {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [step, setStep] = useState<"verify" | "force-change">("verify");
   const [pinInput, setPinInput] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!open) return null;
 
+  const isFirstLogin = (m: Member) =>
+    m.mustChangePin === true || !m.pinHash || m.pinHash === DEMO_PIN_HASH;
+
   function handlePickMember(m: Member) {
     setSelectedMember(m);
+    setStep("verify");
     setPinInput("");
+    setNewPin("");
+    setConfirmPin("");
     setError(null);
   }
 
-  async function handlePinSubmit(e: React.FormEvent) {
+  async function handleVerifySubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedMember || busy) return;
     if (!/^\d{4}$/.test(pinInput)) {
@@ -48,21 +57,50 @@ export function WhoAreYouModal({
     setBusy(true);
     setError(null);
     try {
-      if (selectedMember.pinHash) {
-        const ok = await verifyPin(pinInput, selectedMember.pinHash);
-        if (!ok) {
-          setError("Incorrect 4-digit PIN");
-          setPinInput("");
-          return;
-        }
-        onSelect(selectedMember.id);
-        setSelectedMember(null);
-      } else {
-        const hashed = await hashPin(pinInput);
-        await onSetMemberPin(selectedMember.id, hashed);
-        onSelect(selectedMember.id);
-        setSelectedMember(null);
+      const ok = await verifyPin(pinInput, selectedMember.pinHash);
+      if (!ok) {
+        setError("Incorrect 4-digit PIN");
+        setPinInput("");
+        return;
       }
+
+      if (isFirstLogin(selectedMember)) {
+        setStep("force-change");
+        setPinInput("");
+        return;
+      }
+
+      onSelect(selectedMember.id);
+      setSelectedMember(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleForceChangeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedMember || busy) return;
+    if (!/^\d{4}$/.test(newPin)) {
+      setError("New PIN must be 4 digits");
+      return;
+    }
+    if (newPin === DEMO_PIN) {
+      setError("Choose a personal PIN different from 1234");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setError("PINs do not match");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const hashed = await hashPin(newPin);
+      await onSetMemberPin(selectedMember.id, hashed);
+      onSelect(selectedMember.id);
+      setSelectedMember(null);
+      setStep("verify");
     } finally {
       setBusy(false);
     }
@@ -74,6 +112,7 @@ export function WhoAreYouModal({
       onClick={() => {
         if (canDismiss) {
           setSelectedMember(null);
+          setStep("verify");
           onClose?.();
         }
       }}
@@ -95,7 +134,7 @@ export function WhoAreYouModal({
               <div>
                 <h2 className="text-base font-bold tracking-tight">Who are you?</h2>
                 <p className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                  Tap your profile to unlock with your 4-digit PIN
+                  Select your profile & unlock with your 4-digit PIN
                 </p>
               </div>
             </div>
@@ -103,6 +142,7 @@ export function WhoAreYouModal({
             <div className="grid grid-cols-2 gap-2.5">
               {members.map((m) => {
                 const active = m.id === currentUserId;
+                const firstTime = isFirstLogin(m);
                 return (
                   <button
                     key={m.id}
@@ -125,14 +165,14 @@ export function WhoAreYouModal({
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-bold">{m.name}</div>
-                        <div className={`flex items-center gap-1 text-[10px] ${m.pinHash ? "text-emerald-400" : "text-slate-400"}`}>
-                          {m.pinHash ? (
+                        <div className={`flex items-center gap-1 text-[10px] ${firstTime ? "text-amber-400" : "text-emerald-400"}`}>
+                          {firstTime ? (
                             <>
-                              <Lock className="h-2.5 w-2.5" /> PIN locked
+                              <KeyRound className="h-2.5 w-2.5" /> 1st Login
                             </>
                           ) : (
                             <>
-                              <KeyRound className="h-2.5 w-2.5" /> Set PIN
+                              <Lock className="h-2.5 w-2.5" /> PIN Active
                             </>
                           )}
                         </div>
@@ -144,8 +184,8 @@ export function WhoAreYouModal({
               })}
             </div>
           </>
-        ) : (
-          <form onSubmit={handlePinSubmit} className="space-y-4">
+        ) : step === "verify" ? (
+          <form onSubmit={handleVerifySubmit} className="space-y-4">
             <div className="flex items-center justify-between">
               <button
                 type="button"
@@ -167,15 +207,13 @@ export function WhoAreYouModal({
 
             <div className="text-center">
               <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-400">
-                {selectedMember.pinHash ? <Lock className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+                <Lock className="h-5 w-5" />
               </div>
-              <h3 className="text-base font-bold">
-                {selectedMember.pinHash ? "Enter Your 4-Digit PIN" : "Create a 4-Digit PIN"}
-              </h3>
+              <h3 className="text-base font-bold">Enter 4-Digit PIN</h3>
               <p className={`mt-0.5 text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                {selectedMember.pinHash
-                  ? `Verify identity for ${selectedMember.name}`
-                  : `Protect ${selectedMember.name}'s profile (or skip below)`}
+                {isFirstLogin(selectedMember)
+                  ? `First-time login: enter demo PIN ${DEMO_PIN}`
+                  : `Unlock ${selectedMember.name}'s account`}
               </p>
             </div>
 
@@ -204,25 +242,76 @@ export function WhoAreYouModal({
               disabled={busy || pinInput.length !== 4}
               className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-3 text-sm font-bold text-slate-950 disabled:opacity-40"
             >
-              {busy
-                ? "Verifying..."
-                : selectedMember.pinHash
-                ? "Unlock Profile"
-                : "Set PIN & Continue"}
+              {busy ? "Verifying..." : "Continue"}
             </button>
+          </form>
+        ) : (
+          <form onSubmit={handleForceChangeSubmit} className="space-y-3.5">
+            <div className="text-center">
+              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-bold">Change Your Demo PIN</h3>
+              <p className={`mt-0.5 text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                Set a private 4-digit PIN for <strong>{selectedMember.name}</strong> (required on 1st login)
+              </p>
+            </div>
 
-            {!selectedMember.pinHash && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(selectedMember.id);
-                  setSelectedMember(null);
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-slate-400">
+                New 4-Digit PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                autoFocus
+                placeholder="••••"
+                value={newPin}
+                onChange={(e) => {
+                  setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setError(null);
                 }}
-                className="w-full py-1.5 text-center text-xs font-semibold text-slate-400 hover:text-slate-200"
-              >
-                Skip PIN for now
-              </button>
-            )}
+                className={`mt-1 w-full rounded-2xl border py-2.5 text-center text-xl font-extrabold tracking-[0.6em] outline-none ${
+                  isDark
+                    ? "border-white/15 bg-slate-900 text-white focus:border-cyan-400"
+                    : "border-slate-300 bg-slate-50 text-slate-900"
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-slate-400">
+                Confirm New PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={confirmPin}
+                onChange={(e) => {
+                  setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setError(null);
+                }}
+                className={`mt-1 w-full rounded-2xl border py-2.5 text-center text-xl font-extrabold tracking-[0.6em] outline-none ${
+                  isDark
+                    ? "border-white/15 bg-slate-900 text-white focus:border-cyan-400"
+                    : "border-slate-300 bg-slate-50 text-slate-900"
+                }`}
+              />
+            </div>
+
+            {error && <p className="text-center text-xs font-semibold text-rose-400">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={busy || newPin.length !== 4 || confirmPin.length !== 4}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-3 text-sm font-bold text-slate-950 disabled:opacity-40"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {busy ? "Saving PIN..." : "Save Personal PIN & Enter"}
+            </button>
           </form>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../pin";
 import {
   computeEqualSplits,
   computeMemberBalances,
@@ -289,5 +290,13 @@ describe("Group balances, personal expenses & debt simplification", () => {
     );
     expect(withReturn.totalReturnTicketsPaise).toBe(toPaise(8003));
     expect(withReturn.totalTicketsPaise).toBe(toPaise(7850 + 8003));
+  });
+
+  it("verifies demo PIN 1234 and rejects wrong PINs after personal PIN change", async () => {
+    expect(await verifyPin(DEMO_PIN, DEMO_PIN_HASH)).toBe(true);
+    expect(await verifyPin("0000", DEMO_PIN_HASH)).toBe(false);
+    const personalHash = await hashPin("4829");
+    expect(await verifyPin("4829", personalHash)).toBe(true);
+    expect(await verifyPin(DEMO_PIN, personalHash)).toBe(false);
   });
 });

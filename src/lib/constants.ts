@@ -1,4 +1,5 @@
 import type { ExpenseCategory, Member, PackageTiersConfig, SpitiLocation, TripMetaDoc } from "../types/trip";
+import { DEMO_PIN_HASH } from "./pin";
 
 export const COLLECTION_NAME = "GP_SPT_expenses";
 export const META_DOC_ID = "trip_meta";
@@ -23,11 +24,11 @@ export const DEFAULT_PACKAGE_TIERS: PackageTiersConfig = {
 };
 
 export const DEFAULT_MEMBERS: Member[] = [
-  { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", upiId: "", sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m4", name: "Namrata", initials: "NV", color: "#a78bfa", upiId: "", sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m5", name: "Ashutosh", initials: "AS", color: "#10b981", upiId: "", sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
+  { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", role: "organizer", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m4", name: "Namrata", initials: "NV", color: "#a78bfa", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m5", name: "Ashutosh", initials: "AS", color: "#10b981", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
 ];
 
 export const SPITI_LOCATIONS: SpitiLocation[] = [

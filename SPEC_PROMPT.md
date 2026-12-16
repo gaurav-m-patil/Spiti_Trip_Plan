@@ -53,3 +53,14 @@
   - High-contrast Himalayan dark glassmorphic aesthetic with scannable hero KPI strips, clear formula pills (`Pkg + GST + Tickets = Total`), progress bars, and minimal text clutter.
 - **Live E2E Verification & Cleanup:**
   - Verify live on `https://gaurav-m-patil.github.io/Spiti_Trip_Plan/` with real test entries across `Add`, `Pool`, `Balances`, `Ledger`, and `Settings`, confirm `Online • Synced` in Firestore, and delete all test entries afterward so the user starts with a clean production app.
+
+## 7. Enterprise-Grade PIN Onboarding & Strict Per-User Settings Isolation (Local-First)
+- **Mandatory Demo PIN + First-Login Change:**
+  - Every traveler starts with a hashed demo 4-digit PIN (`1234`, `mustChangePin: true`).
+  - On first login, the user enters the demo PIN (`1234`), is immediately required to set a new personal 4-digit PIN (cannot reuse `1234`, confirmed twice, no skip), and `mustChangePin` flips to `false`.
+  - All subsequent logins require their personal 4-digit PIN.
+- **Strict Per-User Settings Isolation:**
+  - Opening **Settings** only exposes the **currently logged-in traveler's** own profile (`Name`, `Initials`, `My UPI ID`, `Change My 4-Digit PIN`). Other travelers' settings, UPI IDs, and PIN controls are never visible or editable.
+  - Trip-wide admin controls (**Add/Remove Traveler**, **Trip Budget**, **Reset Defaults**) are restricted to the **Organizer** role (`m1` / Gaurav).
+- **Local-First Execution:**
+  - PIN changes, profile updates, and stale pending-queue flushes execute locally-first in `localStorage` and sync opportunistically to Firestore (`GP_SPT_expenses`).
