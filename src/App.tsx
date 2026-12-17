@@ -267,6 +267,12 @@ export function App() {
     showToast(`${name}'s PIN reset to 1234`);
   }
 
+  async function handleUpdateMember(memberId: string, patch: Partial<import("./types/trip").Member>) {
+    const nextMeta = await updateMemberInMeta(memberId, patch);
+    setStore((prev) => ({ ...prev, meta: nextMeta }));
+    showToast("Updated");
+  }
+
   async function handleSaveMeta(nextMeta: TripMetaDoc, options?: { replaceAllPins?: boolean }) {
     setStore((prev) => ({ ...prev, meta: nextMeta }));
     await saveTripMeta(nextMeta, options);
@@ -438,6 +444,7 @@ export function App() {
             canEdit={canLog}
             isDark={isDark}
             onSaveMeta={handleSaveMeta}
+            onUpdateMember={handleUpdateMember}
             onAddCollection={handleAddCollection}
             onDeleteCollection={handleDeleteCollection}
           />

@@ -242,7 +242,7 @@ export function LedgerTab({
                 const splitCount = Object.keys(exp.splits ?? {}).length;
 
                 return (
-                  <div key={exp.id} className={`rounded-2xl border p-3.5 transition ${cardBg}`}>
+                  <div key={exp.id} className={`rounded-2xl border p-2.5 transition ${cardBg}`}>
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-2.5 min-w-0">
                         <div

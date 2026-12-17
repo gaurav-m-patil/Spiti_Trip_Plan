@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
 import { buildUpiLink, formatINR, toPaise } from "../lib/currency";
 import { computeUnifiedBalances, simplifyDebts } from "../lib/settlement";
 import type {
@@ -50,6 +50,7 @@ export function BalancesTab({
 }: BalancesTabProps) {
   const [copied, setCopied] = useState(false);
   const [includePoolDues, setIncludePoolDues] = useState(false);
+  const [showSettlements, setShowSettlements] = useState(false);
   const [settleTarget, setSettleTarget] = useState<SimplifiedTransfer | null>(null);
   const [settleAmountInput, setSettleAmountInput] = useState("");
   const [settleMode, setSettleMode] = useState<PaymentMode>("UPI");
@@ -299,33 +300,32 @@ export function BalancesTab({
       </div>
 
       {/* Member Breakdown Cards */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         {displayedBalances.map((b) => {
           const isPositive = b.netPaise > 0;
           const isNegative = b.netPaise < 0;
+          const firstName = b.member.name.split(" ")[0];
           return (
-            <div key={b.member.id} className={`rounded-2xl border p-3.5 ${cardBg}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+            <div key={b.member.id} className={`rounded-2xl border p-2.5 ${cardBg}`}>
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-slate-950"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-slate-950"
                     style={{ backgroundColor: b.member.color }}
                   >
                     {b.member.initials}
                   </span>
-                  <div>
-                    <div className="text-sm font-bold">{b.member.name}</div>
-                    {b.personalSpendPaise > 0 && (
-                      <div className={`text-[10px] tabular-nums ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                        Personal: {formatINR(b.personalSpendPaise)}
-                      </div>
-                    )}
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold">{firstName}</div>
+                    <div className={`text-[9px] font-semibold ${isPositive ? "text-emerald-700 dark:text-emerald-400" : isNegative ? "text-rose-700 dark:text-rose-400" : "text-slate-500"}`}>
+                      {isPositive ? "Gets Back" : isNegative ? "Owes" : "Settled"}
+                    </div>
                   </div>
                 </div>
 
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div
-                    className={`text-sm font-extrabold tabular-nums ${
+                    className={`text-xs font-extrabold tabular-nums ${
                       isPositive
                         ? "text-emerald-700 dark:text-emerald-400"
                         : isNegative
@@ -336,68 +336,78 @@ export function BalancesTab({
                     {isPositive ? "+" : ""}
                     {formatINR(b.netPaise)}
                   </div>
-                  <div className={`text-[10px] font-semibold ${isPositive ? "text-emerald-700 dark:text-emerald-400" : isNegative ? "text-rose-700 dark:text-rose-400" : "text-slate-500"}`}>
-                    {isPositive ? "Gets Back" : isNegative ? "Owes" : "Settled"}
-                  </div>
                 </div>
               </div>
 
-              <div className={`mt-2.5 grid grid-cols-2 gap-2 border-t pt-2 text-[11px] tabular-nums ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-600"}`}>
-                <div>
-                  Paid: <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.totalPaidPaise)}</span>
-                </div>
-                <div className="text-right">
-                  Fair Share: <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.fairSharePaise)}</span>
-                </div>
+              <div className={`mt-2 flex items-center justify-between border-t pt-1.5 text-[10px] tabular-nums ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-600"}`}>
+                <span>
+                  Paid <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.totalPaidPaise)}</span>
+                </span>
+                <span>
+                  Share <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.fairSharePaise)}</span>
+                </span>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Settlement History */}
+      {/* Settlement History (Collapsible) */}
       {settlements.length > 0 && (
-        <div className={`rounded-2xl border p-4 ${cardBg}`}>
-          <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-            Recorded Settlements ({settlements.length})
-          </h3>
-          <div className="space-y-2">
-            {settlements.map((s) => {
-              const from = memberMap.get(s.fromMemberId)?.name ?? s.fromMemberId;
-              const to = memberMap.get(s.toMemberId)?.name ?? s.toMemberId;
-              return (
-                <div
-                  key={s.id}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
-                    isDark ? "border-slate-800 bg-slate-950/50" : "border-slate-200 bg-slate-50"
-                  }`}
-                >
-                  <div>
-                    <span className="font-semibold">{from}</span> paid{" "}
-                    <span className="font-semibold">{to}</span>
-                    <span className={`ml-2 text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                      {s.paymentMode} • {s.date}
-                    </span>
+        <div className={`rounded-2xl border p-3 ${cardBg}`}>
+          <button
+            type="button"
+            onClick={() => setShowSettlements((prev) => !prev)}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Recorded Settlements ({settlements.length})
+            </span>
+            {showSettlements ? (
+              <ChevronUp className="h-4 w-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-slate-400" />
+            )}
+          </button>
+          {showSettlements && (
+            <div className="mt-2.5 space-y-2">
+              {settlements.map((s) => {
+                const from = memberMap.get(s.fromMemberId)?.name ?? s.fromMemberId;
+                const to = memberMap.get(s.toMemberId)?.name ?? s.toMemberId;
+                return (
+                  <div
+                    key={s.id}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
+                      isDark ? "border-slate-800 bg-slate-950/50" : "border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <div>
+                      <span className="font-semibold">{from}</span> paid{" "}
+                      <span className="font-semibold">{to}</span>
+                      <span className={`ml-2 text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                        {s.paymentMode} • {s.date}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatINR(s.amountPaise)}
+                      </span>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSettlement(s.id)}
+                          aria-label="Delete settlement"
+                          className="text-slate-500 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold tabular-nums text-emerald-400">
-                      {formatINR(s.amountPaise)}
-                    </span>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteSettlement(s.id)}
-                        aria-label="Delete settlement"
-                        className="text-slate-500 hover:text-rose-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

@@ -3,11 +3,11 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
-  runTransaction,
   setDoc,
   type Firestore,
   type Unsubscribe
@@ -55,6 +55,7 @@ let quotaReads = 0;
 let quotaWrites = 0;
 let lastCloudWriteError = false;
 let activeListener: ((snap: TripStoreSnapshot) => void) | null = null;
+let metaWriteQueue: Promise<unknown> = Promise.resolve();
 
 export function makeDocId(prefix: "exp" | "stl" | "kit" | "col"): string {
   const rand = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
@@ -257,10 +258,10 @@ export async function subscribeTripStore(
         }
       });
 
-      expenses.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-      settlements.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      kitty.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      collections.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      expenses.sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp));
+      settlements.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+      kitty.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+      collections.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 
       const nextData = { meta, expenses, settlements, kitty, collections };
       saveLocalCache(nextData);
@@ -336,43 +337,38 @@ export async function saveTripMeta(
 
   if (!db) return;
 
-  if (options?.replaceAllPins) {
-    await syncSet(META_DOC_ID, payload as unknown as Record<string, unknown>, true);
-    return;
-  }
-
-  quotaWrites += 1;
-  try {
-    const metaRef = doc(db, COLLECTION_NAME, META_DOC_ID);
-    const merged = await runTransaction(db, async (tx) => {
-      const snap = await tx.get(metaRef);
+  metaWriteQueue = metaWriteQueue
+    .catch(() => {})
+    .then(async () => {
+      if (!db) return;
       let finalPayload = payload;
-      if (snap.exists()) {
-        const serverMeta = normalizeMeta(snap.data());
-        const serverMap = new Map(serverMeta.members.map((m) => [m.id, m]));
-        finalPayload = {
-          ...payload,
-          members: payload.members.map((m) => {
-            const srv = serverMap.get(m.id);
-            if (!srv) return m;
-            if (srv.mustChangePin === false && m.mustChangePin !== false) {
-              return { ...m, pinHash: srv.pinHash, mustChangePin: false };
-            }
-            return m;
-          })
-        };
+      if (!options?.replaceAllPins) {
+        try {
+          const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
+          if (serverSnap.exists()) {
+            const serverMeta = normalizeMeta(serverSnap.data());
+            const serverMap = new Map(serverMeta.members.map((m) => [m.id, m]));
+            finalPayload = {
+              ...payload,
+              members: payload.members.map((m) => {
+                const srv = serverMap.get(m.id);
+                if (!srv) return m;
+                if (srv.mustChangePin === false && m.mustChangePin !== false) {
+                  return { ...m, pinHash: srv.pinHash, mustChangePin: false };
+                }
+                return m;
+              })
+            };
+            saveLocalCache({ ...loadLocalCache(), meta: finalPayload });
+          }
+        } catch {
+          // Offline: proceed with local payload
+        }
       }
-      tx.set(metaRef, stripUndefined(finalPayload) as unknown as Record<string, unknown>, { merge: true });
-      return finalPayload;
+      await syncSet(META_DOC_ID, finalPayload as unknown as Record<string, unknown>, true);
     });
-    saveLocalCache({ ...loadLocalCache(), meta: merged });
-    lastCloudWriteError = false;
-    emitCurrentLocalState();
-  } catch (err) {
-    // Offline or network unavailable: fall back to queued setDoc for local persistence
-    console.warn("[SpitiDB] Transaction deferred (falling back to offline write):", err);
-    await syncSet(META_DOC_ID, payload as unknown as Record<string, unknown>, true);
-  }
+
+  await metaWriteQueue;
 }
 
 export async function updateMemberInMeta(
@@ -390,29 +386,37 @@ export async function updateMemberInMeta(
 
   if (!db) return localNext;
 
-  quotaWrites += 1;
-  try {
-    const metaRef = doc(db, COLLECTION_NAME, META_DOC_ID);
-    const merged = await runTransaction(db, async (tx) => {
-      const snap = await tx.get(metaRef);
-      const base = snap.exists() ? normalizeMeta(snap.data()) : localNext;
+  const task = metaWriteQueue
+    .catch(() => {})
+    .then(async () => {
+      const latestLocal = loadLocalCache().meta;
+      let base = latestLocal;
+      if (db && (typeof navigator === "undefined" || navigator.onLine)) {
+        try {
+          const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
+          if (serverSnap.exists()) {
+            const srv = normalizeMeta(serverSnap.data());
+            // Use server only if it is newer than our queued local state
+            if ((srv.updatedAt || "") > (latestLocal.updatedAt || "")) {
+              base = srv;
+            }
+          }
+        } catch {
+          // Offline
+        }
+      }
       const next: TripMetaDoc = {
         ...base,
         members: base.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
         updatedAt: new Date().toISOString()
       };
-      tx.set(metaRef, stripUndefined(next) as unknown as Record<string, unknown>, { merge: true });
+      saveLocalCache({ ...loadLocalCache(), meta: next });
+      await syncSet(META_DOC_ID, next as unknown as Record<string, unknown>, true);
       return next;
     });
-    saveLocalCache({ ...loadLocalCache(), meta: merged });
-    lastCloudWriteError = false;
-    emitCurrentLocalState();
-    return merged;
-  } catch (err) {
-    console.warn("[SpitiDB] Member transaction deferred (falling back to offline write):", err);
-    await syncSet(META_DOC_ID, localNext as unknown as Record<string, unknown>, true);
-    return localNext;
-  }
+
+  metaWriteQueue = task;
+  return task;
 }
 
 export async function resetMemberPin(memberId: string): Promise<TripMetaDoc> {

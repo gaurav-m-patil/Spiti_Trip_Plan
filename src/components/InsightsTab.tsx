@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Award, Copy, Download, TrendingUp } from "lucide-react";
+import { Award, Copy, Download } from "lucide-react";
 import { CATEGORY_MAP } from "../lib/constants";
 import { formatINR } from "../lib/currency";
 import type { ExpenseCategory, ExpenseDoc, Member, MemberBalance } from "../types/trip";
@@ -24,6 +24,7 @@ export function InsightsTab({
   isDark
 }: InsightsTabProps) {
   const [copiedReport, setCopiedReport] = useState(false);
+  const [activeChart, setActiveChart] = useState<"category" | "members" | "timeline" | "modes">("category");
 
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
@@ -239,136 +240,160 @@ export function InsightsTab({
         </div>
       </div>
 
-      {/* Category Breakdown Donut + Bars */}
-      <div className={`rounded-2xl border p-4 ${cardBg}`}>
-        <h3 className="mb-3 text-sm font-bold">Category Breakdown</h3>
-        {analytics.categories.length === 0 ? (
-          <p className="text-xs text-slate-500">No group expenses yet.</p>
-        ) : (
-          <div className="flex flex-col items-center gap-4 sm:flex-row">
-            <svg viewBox="0 0 110 110" className="h-32 w-32 shrink-0 -rotate-90">
-              <circle
-                cx="55"
-                cy="55"
-                r="42"
-                fill="none"
-                stroke={isDark ? "#1e293b" : "#e2e8f0"}
-                strokeWidth="14"
-              />
-              {donutSegments.map((seg) => (
-                <circle
-                  key={seg.category}
-                  cx="55"
-                  cy="55"
-                  r="42"
-                  fill="none"
-                  stroke={seg.color}
-                  strokeWidth="14"
-                  strokeDasharray={`${seg.dash} ${seg.circumference - seg.dash}`}
-                  strokeDashoffset={-seg.offset}
-                />
-              ))}
-            </svg>
-            <div className="w-full flex-1 space-y-2">
-              {analytics.categories.map((c) => (
-                <div key={c.category} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
-                      {c.category}
-                    </span>
-                    <span className="font-bold tabular-nums">
-                      {formatINR(c.amountPaise)}{" "}
-                      <span className="text-[10px] font-normal text-slate-400">({c.pct.toFixed(0)}%)</span>
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Segmented Chart Switcher (Zero-Scroll Insights) */}
+      <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
+        <div className={`mb-3 grid grid-cols-4 gap-1 rounded-xl p-1 text-[11px] font-semibold ${isDark ? "bg-slate-950/70" : "bg-slate-100"}`}>
+          {(
+            [
+              { id: "category", label: "Category" },
+              { id: "members", label: "Members" },
+              { id: "timeline", label: "Timeline" },
+              { id: "modes", label: "Modes" }
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveChart(tab.id)}
+              className={`rounded-lg py-1.5 transition ${
+                activeChart === tab.id
+                  ? isDark
+                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm"
+                    : "bg-white text-slate-900 shadow-sm"
+                  : isDark
+                  ? "text-slate-400 hover:text-slate-200"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Paid vs Fair Share by Member */}
-      <div className={`rounded-2xl border p-4 ${cardBg}`}>
-        <h3 className="mb-3 text-sm font-bold">Paid vs. Fair Share</h3>
-        <div className="space-y-3">
-          {balances.map((b) => {
-            const paidW = (b.totalPaidPaise / analytics.maxMemberBarPaise) * 100;
-            const shareW = (b.fairSharePaise / analytics.maxMemberBarPaise) * 100;
-            return (
-              <div key={b.member.id} className="space-y-1 text-xs">
-                <div className="flex justify-between font-semibold">
-                  <span>{b.member.name}</span>
-                  <span className="tabular-nums text-[11px] text-slate-400">
-                    Paid {formatINR(b.totalPaidPaise)} • Share {formatINR(b.fairSharePaise)}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <div className={`h-2 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
-                    <div className="h-full rounded-full bg-cyan-400" style={{ width: `${paidW}%` }} />
-                  </div>
-                  <div className={`h-2 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
-                    <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${shareW}%` }} />
-                  </div>
+        {activeChart === "category" && (
+          <div>
+            {analytics.categories.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-500">No group expenses yet.</p>
+            ) : (
+              <div className="flex flex-col items-center gap-4 sm:flex-row">
+                <svg viewBox="0 0 110 110" className="h-28 w-28 shrink-0 -rotate-90">
+                  <circle
+                    cx="55"
+                    cy="55"
+                    r="42"
+                    fill="none"
+                    stroke={isDark ? "#1e293b" : "#e2e8f0"}
+                    strokeWidth="14"
+                  />
+                  {donutSegments.map((seg) => (
+                    <circle
+                      key={seg.category}
+                      cx="55"
+                      cy="55"
+                      r="42"
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth="14"
+                      strokeDasharray={`${seg.dash} ${seg.circumference - seg.dash}`}
+                      strokeDashoffset={-seg.offset}
+                    />
+                  ))}
+                </svg>
+                <div className="w-full flex-1 space-y-1.5">
+                  {analytics.categories.map((c) => (
+                    <div key={c.category} className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
+                        {c.category}
+                      </span>
+                      <span className="font-bold tabular-nums">
+                        {formatINR(c.amountPaise)}{" "}
+                        <span className="text-[10px] font-normal text-slate-400">({c.pct.toFixed(0)}%)</span>
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-          <div className="flex items-center gap-4 pt-1 text-[10px] text-slate-400">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-400" /> Paid</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400/80" /> Fair Share</span>
+            )}
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Day-wise Spend Timeline */}
-      {analytics.days.length > 0 && (
-        <div className={`rounded-2xl border p-4 ${cardBg}`}>
-          <div className="mb-3 flex items-center gap-1.5">
-            <TrendingUp className="h-4 w-4 text-cyan-400" />
-            <h3 className="text-sm font-bold">Day-wise Spend Timeline</h3>
-          </div>
-          <div className="flex h-32 items-end gap-2 pt-4">
-            {analytics.days.map((d) => {
-              const hPct = analytics.maxDayPaise > 0 ? Math.max(8, (d.amountPaise / analytics.maxDayPaise) * 100) : 8;
+        {activeChart === "members" && (
+          <div className="space-y-2.5">
+            {balances.map((b) => {
+              const paidW = (b.totalPaidPaise / analytics.maxMemberBarPaise) * 100;
+              const shareW = (b.fairSharePaise / analytics.maxMemberBarPaise) * 100;
               return (
-                <div key={d.date} className="flex flex-1 flex-col items-center gap-1 min-w-0">
-                  <span className="truncate text-[9px] font-semibold tabular-nums text-cyan-400">
-                    {formatINR(d.amountPaise)}
-                  </span>
-                  <div className="flex w-full flex-1 items-end">
-                    <div
-                      className="w-full rounded-t-lg bg-gradient-to-t from-cyan-500/80 to-emerald-400/90"
-                      style={{ height: `${hPct}%` }}
-                    />
+                <div key={b.member.id} className="space-y-1 text-xs">
+                  <div className="flex justify-between font-semibold">
+                    <span>{b.member.name.split(" ")[0]}</span>
+                    <span className="tabular-nums text-[11px] text-slate-400">
+                      Paid {formatINR(b.totalPaidPaise)} • Share {formatINR(b.fairSharePaise)}
+                    </span>
                   </div>
-                  <span className="truncate text-[9px] text-slate-400">{d.date.slice(5)}</span>
+                  <div className="space-y-1">
+                    <div className={`h-1.5 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+                      <div className="h-full rounded-full bg-cyan-400" style={{ width: `${paidW}%` }} />
+                    </div>
+                    <div className={`h-1.5 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+                      <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${shareW}%` }} />
+                    </div>
+                  </div>
                 </div>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* Cash vs UPI vs Card */}
-      <div className={`rounded-2xl border p-4 ${cardBg}`}>
-        <h3 className="mb-2.5 text-sm font-bold">Payment Mode Split (Cash Burn Tracker)</h3>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {(["Cash", "UPI", "Card"] as const).map((mode) => (
-            <div
-              key={mode}
-              className={`rounded-xl border p-2.5 ${
-                isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
-              }`}
-            >
-              <div className="text-[11px] text-slate-400">{mode}</div>
-              <div className="mt-0.5 text-sm font-extrabold tabular-nums">
-                {formatINR(analytics.paymentTotals[mode])}
-              </div>
+            <div className="flex items-center gap-4 pt-1 text-[10px] text-slate-400">
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-400" /> Paid</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400/80" /> Fair Share</span>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
+
+        {activeChart === "timeline" && (
+          <div>
+            {analytics.days.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-500">No day-wise expenses yet.</p>
+            ) : (
+              <div className="flex h-32 items-end gap-2 pt-4">
+                {analytics.days.map((d) => {
+                  const hPct = analytics.maxDayPaise > 0 ? Math.max(8, (d.amountPaise / analytics.maxDayPaise) * 100) : 8;
+                  return (
+                    <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                      <span className="truncate text-[9px] font-semibold tabular-nums text-cyan-400">
+                        {formatINR(d.amountPaise)}
+                      </span>
+                      <div className="flex w-full flex-1 items-end">
+                        <div
+                          className="w-full rounded-t-lg bg-gradient-to-t from-cyan-500/80 to-emerald-400/90"
+                          style={{ height: `${hPct}%` }}
+                        />
+                      </div>
+                      <span className="truncate text-[9px] text-slate-400">{d.date.slice(5)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeChart === "modes" && (
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {(["Cash", "UPI", "Card"] as const).map((mode) => (
+              <div
+                key={mode}
+                className={`rounded-xl border p-2.5 ${
+                  isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div className="text-[11px] text-slate-400">{mode}</div>
+                <div className="mt-0.5 text-sm font-extrabold tabular-nums">
+                  {formatINR(analytics.paymentTotals[mode])}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Trip Highlights */}
