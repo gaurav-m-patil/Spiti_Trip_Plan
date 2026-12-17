@@ -326,7 +326,7 @@ export function App() {
       className={`min-h-screen transition-colors ${
         isDark
           ? "bg-[#060a12] bg-[radial-gradient(ellipse_at_top,_rgba(34,211,238,0.12),_transparent_55%)] text-slate-100"
-          : "bg-slate-50 text-slate-900"
+          : "bg-gradient-to-b from-sky-50/90 via-slate-50 to-slate-100 text-slate-900"
       }`}
     >
       <Header
@@ -510,7 +510,9 @@ export function App() {
                 onClick={() => setActiveTab(id)}
                 className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${
                   active
-                    ? "text-cyan-400"
+                    ? isDark
+                      ? "text-cyan-400"
+                      : "text-cyan-700"
                     : isDark
                     ? "text-slate-400 hover:text-slate-200"
                     : "text-slate-500 hover:text-slate-900"

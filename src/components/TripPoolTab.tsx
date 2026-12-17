@@ -210,10 +210,10 @@ export function TripPoolTab({
   return (
     <div className="space-y-3.5 pb-4">
       {/* 1-Glance Hero Card */}
-      <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-slate-200 bg-white shadow-sm"}`}>
+      <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-sky-200 bg-gradient-to-br from-sky-50 via-white to-emerald-50/70 shadow-sm"}`}>
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
               Trip Collection Overview
             </div>
             <div className="mt-0.5 text-2xl font-black tracking-tight tabular-nums">
@@ -225,10 +225,10 @@ export function TripPoolTab({
             onClick={copyCollectionSummary}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
               copied
-                ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                ? "border-emerald-400 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                 : isDark
                 ? "border-white/10 bg-white/5 text-slate-200 hover:border-cyan-400/50"
-                : "border-slate-200 bg-slate-100 text-slate-800"
+                : "border-slate-200 bg-white text-slate-800 shadow-xs hover:border-cyan-500"
             }`}
           >
             <Copy className="h-3.5 w-3.5" />
@@ -238,27 +238,27 @@ export function TripPoolTab({
 
         <div className={`mt-3 h-2 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800/90" : "bg-slate-200"}`}>
           <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+            className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-500 dark:from-cyan-400 dark:to-emerald-400 transition-all"
             style={{ width: `${overallPct}%` }}
           />
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-slate-200 bg-slate-50"}`}>
-            <div className="text-[10px] text-emerald-400">Collected</div>
-            <div className="text-sm font-extrabold tabular-nums text-emerald-400">
+          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-emerald-200/80 bg-emerald-50/70"}`}>
+            <div className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">Collected</div>
+            <div className="text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatINR(summary.totalCollectedPaise)}
             </div>
           </div>
-          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-slate-200 bg-slate-50"}`}>
-            <div className="text-[10px] text-amber-400">Pending</div>
-            <div className="text-sm font-extrabold tabular-nums text-amber-400">
+          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-amber-200/80 bg-amber-50/70"}`}>
+            <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">Pending</div>
+            <div className="text-sm font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
               {formatINR(summary.totalPendingPaise)}
             </div>
           </div>
-          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-slate-200 bg-slate-50"}`}>
-            <div className="text-[10px] text-cyan-400">For Package</div>
-            <div className="text-sm font-extrabold tabular-nums text-cyan-400">
+          <div className={`rounded-2xl border px-2 py-2 ${isDark ? "border-white/10 bg-black/25" : "border-sky-200/80 bg-sky-50/70"}`}>
+            <div className="text-[10px] font-medium text-cyan-700 dark:text-cyan-400">For Package</div>
+            <div className="text-sm font-extrabold tabular-nums text-cyan-700 dark:text-cyan-400">
               {formatINR(Math.max(0, summary.netAfterTicketsPaise))}
             </div>
           </div>
@@ -291,19 +291,19 @@ export function TripPoolTab({
 
           {!editingTiers ? (
             <div className="mt-2.5 space-y-1 text-xs tabular-nums">
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>2-Sh ({summary.twoSharingCount}) • 3-Sh ({summary.threeSharingCount})</span>
                 <span className={isDark ? "text-slate-200" : "text-slate-800"}>
                   {formatINR(summary.totalPackageBasePaise)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>GST @ {packageTiers.gstPercent}% (Pkg only)</span>
                 <span className={isDark ? "text-slate-200" : "text-slate-800"}>
                   {formatINR(summary.totalGstPaise)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-white/10 pt-1 font-bold text-cyan-400">
+              <div className="flex justify-between border-t border-slate-200 dark:border-white/10 pt-1 font-bold text-cyan-700 dark:text-cyan-400">
                 <span>Package Total</span>
                 <span>{formatINR(summary.totalPackageWithGstPaise)}</span>
               </div>
@@ -380,21 +380,21 @@ export function TripPoolTab({
 
           {!editingGroupTickets ? (
             <div className="mt-2.5 space-y-1 text-xs tabular-nums">
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Going Total</span>
                 <span className={isDark ? "text-slate-200" : "text-slate-800"}>
                   {formatINR(packageTiers.groupGoingTicketPaise ?? 0)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Return Total</span>
-                <span className={(packageTiers.groupReturnTicketPaise ?? 0) > 0 ? (isDark ? "text-slate-200" : "text-slate-800") : "text-amber-400"}>
+                <span className={(packageTiers.groupReturnTicketPaise ?? 0) > 0 ? (isDark ? "text-slate-200" : "text-slate-800") : "text-amber-700 dark:text-amber-400"}>
                   {(packageTiers.groupReturnTicketPaise ?? 0) > 0
                     ? formatINR(packageTiers.groupReturnTicketPaise ?? 0)
                     : "Not booked"}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-white/10 pt-1 font-bold text-amber-400">
+              <div className="flex justify-between border-t border-slate-200 dark:border-white/10 pt-1 font-bold text-amber-700 dark:text-amber-400">
                 <span>Per Person (No GST)</span>
                 <span>{formatINR(perPersonTicketPaise)}</span>
               </div>
@@ -439,14 +439,14 @@ export function TripPoolTab({
       {/* Organizer Pool Status Bar */}
       {summary.totalTicketsPaise > 0 && (
         <div className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs ${isDark ? "border-emerald-500/25 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50"}`}>
-          <span className="flex items-center gap-1.5 font-semibold text-emerald-400">
+          <span className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
             <Wallet className="h-4 w-4" />
             {summary.netAfterTicketsPaise >= 0
               ? `After subtracting ${formatINR(summary.totalTicketsPaise)} tickets:`
               : `Need ${formatINR(Math.abs(summary.netAfterTicketsPaise))} more to cover tickets`}
           </span>
           {summary.netAfterTicketsPaise >= 0 && (
-            <span className="font-extrabold tabular-nums text-emerald-400">
+            <span className="font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatINR(summary.netAfterTicketsPaise)} for Pkg
             </span>
           )}
@@ -471,7 +471,7 @@ export function TripPoolTab({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-bold">{st.member.name}</span>
-                      <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-cyan-300">
+                      <span className="rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-500/15 dark:text-cyan-300 px-2 py-0.5 text-[10px] font-semibold capitalize">
                         {st.sharingTier}
                       </span>
                     </div>
@@ -484,15 +484,15 @@ export function TripPoolTab({
 
                 <div className="shrink-0 text-right">
                   {settled ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                       <CheckCircle2 className="h-3.5 w-3.5" /> Paid
                     </span>
                   ) : (
                     <>
-                      <div className="text-sm font-extrabold tabular-nums text-amber-400">
+                      <div className="text-sm font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
                         {formatINR(st.remainingPaise)}
                       </div>
-                      <div className="text-[10px] text-slate-400">due</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">due</div>
                     </>
                   )}
                 </div>

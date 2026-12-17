@@ -107,3 +107,10 @@
   - Optional `note` field on `ExpenseDoc` (displayed cleanly in `LedgerTab`).
   - Dismissible **Install Offline App** banner when not in standalone PWA mode.
 - **Performance:** Code-split `BalancesTab`, `TripPoolTab`, `LedgerTab`, `InsightsTab`, and `SettingsDrawer` via `React.lazy` + `Suspense`, and separate `firebase` + `lucide-react` into `manualChunks` in `vite.config.ts`.
+
+## 13. Enterprise v4.1 — Crisp Alpine Light Mode & Previewable Pre-Trip Add Tab (Local-First)
+- **Crisp Alpine Light Mode:**
+  - Replace washed-out `*-300`/`*-400` text and `border-white/10` dividers with high-contrast `*-700`/`*-800` text, `border-slate-200` dividers, and subtle sky/slate surfaces when `isDark === false` across `App`, `AddExpenseTab`, `TripPoolTab`, `BalancesTab`, `InsightsTab`, `SettingsDrawer`, and `WhoAreYouModal`.
+- **Previewable Add Expense Tab Before 5 Feb 2027:**
+  - Non-admin travelers can open and interact with the full **Add Expense** tab (amount, quick chips, split modes, categories) before `2027-02-05`.
+  - Tapping **Save** when `!canEdit` does not commit any write and displays a clear message: *"Entries can be logged from 5 Feb 2027 (Admin: Gaurav)"*.

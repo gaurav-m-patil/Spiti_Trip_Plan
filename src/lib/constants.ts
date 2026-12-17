@@ -68,58 +68,58 @@ export interface CategoryMeta {
 export const CATEGORIES: CategoryMeta[] = [
   {
     id: "Travel & 4x4",
-    color: "#22d3ee",
-    bgClass: "bg-cyan-500/15 border-cyan-500/30",
-    textClass: "text-cyan-300",
+    color: "#0891b2",
+    bgClass: "bg-cyan-50 border-cyan-200 dark:bg-cyan-500/15 dark:border-cyan-500/30",
+    textClass: "text-cyan-700 dark:text-cyan-300",
     shortLabel: "Travel"
   },
   {
     id: "Stays & Homestays",
-    color: "#818cf8",
-    bgClass: "bg-indigo-500/15 border-indigo-500/30",
-    textClass: "text-indigo-300",
+    color: "#4f46e5",
+    bgClass: "bg-indigo-50 border-indigo-200 dark:bg-indigo-500/15 dark:border-indigo-500/30",
+    textClass: "text-indigo-700 dark:text-indigo-300",
     shortLabel: "Stays"
   },
   {
     id: "Food & Cafes",
-    color: "#f59e0b",
-    bgClass: "bg-amber-500/15 border-amber-500/30",
-    textClass: "text-amber-300",
+    color: "#d97706",
+    bgClass: "bg-amber-50 border-amber-200 dark:bg-amber-500/15 dark:border-amber-500/30",
+    textClass: "text-amber-700 dark:text-amber-300",
     shortLabel: "Food"
   },
   {
     id: "Permits & Entry",
-    color: "#10b981",
-    bgClass: "bg-emerald-500/15 border-emerald-500/30",
-    textClass: "text-emerald-300",
+    color: "#059669",
+    bgClass: "bg-emerald-50 border-emerald-200 dark:bg-emerald-500/15 dark:border-emerald-500/30",
+    textClass: "text-emerald-700 dark:text-emerald-300",
     shortLabel: "Permits"
   },
   {
     id: "Winter Gear & Rentals",
-    color: "#38bdf8",
-    bgClass: "bg-sky-500/15 border-sky-500/30",
-    textClass: "text-sky-300",
+    color: "#0284c7",
+    bgClass: "bg-sky-50 border-sky-200 dark:bg-sky-500/15 dark:border-sky-500/30",
+    textClass: "text-sky-700 dark:text-sky-300",
     shortLabel: "Gear"
   },
   {
     id: "Heaters & Essentials",
-    color: "#fb7185",
-    bgClass: "bg-rose-500/15 border-rose-500/30",
-    textClass: "text-rose-300",
+    color: "#e11d48",
+    bgClass: "bg-rose-50 border-rose-200 dark:bg-rose-500/15 dark:border-rose-500/30",
+    textClass: "text-rose-700 dark:text-rose-300",
     shortLabel: "Heaters"
   },
   {
     id: "Shopping & Souvenirs",
-    color: "#c084fc",
-    bgClass: "bg-purple-500/15 border-purple-500/30",
-    textClass: "text-purple-300",
+    color: "#9333ea",
+    bgClass: "bg-purple-50 border-purple-200 dark:bg-purple-500/15 dark:border-purple-500/30",
+    textClass: "text-purple-700 dark:text-purple-300",
     shortLabel: "Shopping"
   },
   {
     id: "Misc",
-    color: "#94a3b8",
-    bgClass: "bg-slate-500/15 border-slate-500/30",
-    textClass: "text-slate-300",
+    color: "#475569",
+    bgClass: "bg-slate-100 border-slate-300 dark:bg-slate-500/15 dark:border-slate-500/30",
+    textClass: "text-slate-700 dark:text-slate-300",
     shortLabel: "Misc"
   }
 ];

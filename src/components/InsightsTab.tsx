@@ -156,19 +156,19 @@ export function InsightsTab({
     <div className="space-y-4 pb-4">
       {/* All-In Spiti Trip Cost (Pool + On-Trip) */}
       {poolTotalPaise > 0 && (
-        <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-slate-200 bg-white shadow-sm"}`}>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">
+        <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-sky-200 bg-gradient-to-br from-sky-50 via-white to-emerald-50/70 shadow-sm"}`}>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
             All-In Spiti Cost (Pool + On-Trip)
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2">
             <div className="text-2xl font-black tabular-nums">
               {formatINR(poolTotalPaise + totalGroupSpendPaise)}
             </div>
-            <div className="text-xs font-semibold tabular-nums text-emerald-400">
+            <div className="text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
               ~{formatINR(Math.round((poolTotalPaise + totalGroupSpendPaise) / Math.max(1, members.length)))} / person
             </div>
           </div>
-          <div className={`mt-2 flex justify-between text-[11px] tabular-nums ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+          <div className={`mt-2 flex justify-between text-[11px] tabular-nums ${isDark ? "text-slate-400" : "text-slate-600"}`}>
             <span>Pool (Pkg + GST + Tkt): {formatINR(poolTotalPaise)}</span>
             <span>On-Trip: {formatINR(totalGroupSpendPaise)}</span>
           </div>
