@@ -49,6 +49,14 @@ export function LedgerTab({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return expenses.filter((exp) => {
+      // Personal expenses are strictly private to the owner
+      if (
+        exp.splitMode === "personal" &&
+        exp.loggedBy !== currentUser.id &&
+        exp.paidBy !== currentUser.id
+      ) {
+        return false;
+      }
       if (filterPayer !== "all" && exp.paidBy !== filterPayer) return false;
       if (filterCategory !== "all" && exp.category !== filterCategory) return false;
       if (filterPayment !== "all" && exp.paymentMode !== filterPayment) return false;
@@ -56,12 +64,12 @@ export function LedgerTab({
       if (filterLocation !== "all" && exp.location !== filterLocation) return false;
       if (q) {
         const payerName = exp.paidBy === "kitty" ? "kitty" : (memberMap.get(exp.paidBy)?.name ?? "");
-        const hay = `${exp.title} ${exp.category} ${exp.location} ${payerName}`.toLowerCase();
+        const hay = `${exp.title} ${exp.note ?? ""} ${exp.category} ${exp.location} ${payerName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [expenses, search, filterPayer, filterCategory, filterPayment, filterSplit, filterLocation, memberMap]);
+  }, [expenses, currentUser.id, search, filterPayer, filterCategory, filterPayment, filterSplit, filterLocation, memberMap]);
 
   const groupedByDate = useMemo(() => {
     const groups = new Map<string, ExpenseDoc[]>();
@@ -267,6 +275,11 @@ export function LedgerTab({
                               <MapPin className="h-2.5 w-2.5" /> {exp.location}
                             </span>
                           </div>
+                          {exp.note && (
+                            <p className={`mt-1 truncate text-[11px] italic ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                              {exp.note}
+                            </p>
+                          )}
                         </div>
                       </div>
 

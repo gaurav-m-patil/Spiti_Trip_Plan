@@ -58,6 +58,7 @@ export function AddExpenseTab({
   const [category, setCategory] = useState<ExpenseCategory>("Food & Cafes");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("Cash");
   const [location, setLocation] = useState<SpitiLocation>("Kaza");
+  const [note, setNote] = useState("");
   const [date, setDate] = useState<string>(todayStr);
   const [saving, setSaving] = useState(false);
 
@@ -88,6 +89,7 @@ export function AddExpenseTab({
     setCategory(editingExpense.category);
     setPaymentMode(editingExpense.paymentMode);
     setLocation(editingExpense.location);
+    setNote(editingExpense.note ?? "");
     setDate(editingExpense.date);
 
     if (editingExpense.splitMode === "equal") {
@@ -159,6 +161,7 @@ export function AddExpenseTab({
     setEqualMembers(members.map((m) => m.id));
     setExactInputs({});
     setShares(Object.fromEntries(members.map((m) => [m.id, 1])));
+    setNote("");
     setDate(todayStr());
   }
 
@@ -179,6 +182,7 @@ export function AddExpenseTab({
           category,
           paymentMode,
           location,
+          ...(note.trim() ? { note: note.trim() } : {}),
           date,
           timestamp: editingExpense?.timestamp ?? new Date().toISOString()
         },
@@ -603,6 +607,18 @@ export function AddExpenseTab({
             </button>
           ))}
         </div>
+
+        <input
+          type="text"
+          placeholder="Optional note (e.g. skipped dinner, extra blanket)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          className={`w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+            isDark
+              ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
+              : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
+          }`}
+        />
       </div>
 
       {/* Submit CTA */}

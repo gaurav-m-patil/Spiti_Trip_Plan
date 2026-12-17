@@ -3,16 +3,17 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocFromServer,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
+  runTransaction,
   setDoc,
   type Firestore,
   type Unsubscribe
 } from "firebase/firestore";
 import { COLLECTION_NAME, DEFAULT_PACKAGE_TIERS, DEFAULT_TRIP_META, META_DOC_ID } from "./constants";
+import { DEMO_PIN_HASH } from "./pin";
 import type {
   ExpenseDoc,
   KittyContributionDoc,
@@ -315,35 +316,42 @@ export async function saveTripMeta(
 
   if (!db) return;
 
-  // Unless explicitly resetting defaults, preserve server pinHash/mustChangePin for all members
-  // so editing packages, tickets, or roster on one device never overwrites another member's PIN.
-  let finalPayload = payload;
-  if (!options?.replaceAllPins) {
-    try {
-      const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
-      if (serverSnap.exists()) {
-        const serverMeta = normalizeMeta(serverSnap.data());
+  if (options?.replaceAllPins) {
+    await syncSet(META_DOC_ID, payload as unknown as Record<string, unknown>, true);
+    return;
+  }
+
+  quotaWrites += 1;
+  try {
+    const metaRef = doc(db, COLLECTION_NAME, META_DOC_ID);
+    const merged = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(metaRef);
+      let finalPayload = payload;
+      if (snap.exists()) {
+        const serverMeta = normalizeMeta(snap.data());
         const serverMap = new Map(serverMeta.members.map((m) => [m.id, m]));
         finalPayload = {
           ...payload,
           members: payload.members.map((m) => {
             const srv = serverMap.get(m.id);
             if (!srv) return m;
-            // Keep whichever has mustChangePin === false (already changed), or server's pinHash
             if (srv.mustChangePin === false && m.mustChangePin !== false) {
               return { ...m, pinHash: srv.pinHash, mustChangePin: false };
             }
             return m;
           })
         };
-        saveLocalCache({ ...cached, meta: finalPayload });
       }
-    } catch {
-      // Offline or unavailable: proceed with local payload
-    }
+      tx.set(metaRef, finalPayload as unknown as Record<string, unknown>, { merge: true });
+      return finalPayload;
+    });
+    saveLocalCache({ ...loadLocalCache(), meta: merged });
+    lastCloudWriteError = false;
+  } catch (err) {
+    // Offline or network unavailable: fall back to queued setDoc for local persistence
+    console.warn("[SpitiDB] Transaction deferred (falling back to offline write):", err);
+    await syncSet(META_DOC_ID, payload as unknown as Record<string, unknown>, true);
   }
-
-  await syncSet(META_DOC_ID, finalPayload as unknown as Record<string, unknown>, true);
 }
 
 export async function updateMemberInMeta(
@@ -359,27 +367,37 @@ export async function updateMemberInMeta(
   saveLocalCache({ ...cached, meta: localNext });
   emitCurrentLocalState();
 
-  if (db) {
-    let serverBase = localNext;
-    try {
-      const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
-      if (serverSnap.exists()) {
-        const srv = normalizeMeta(serverSnap.data());
-        serverBase = {
-          ...srv,
-          members: srv.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
-          updatedAt: new Date().toISOString()
-        };
-        saveLocalCache({ ...cached, meta: serverBase });
-      }
-    } catch {
-      // Offline: syncSet will queue localNext
-    }
-    await syncSet(META_DOC_ID, serverBase as unknown as Record<string, unknown>, true);
-    return serverBase;
-  }
+  if (!db) return localNext;
 
-  return localNext;
+  quotaWrites += 1;
+  try {
+    const metaRef = doc(db, COLLECTION_NAME, META_DOC_ID);
+    const merged = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(metaRef);
+      const base = snap.exists() ? normalizeMeta(snap.data()) : localNext;
+      const next: TripMetaDoc = {
+        ...base,
+        members: base.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
+        updatedAt: new Date().toISOString()
+      };
+      tx.set(metaRef, next as unknown as Record<string, unknown>, { merge: true });
+      return next;
+    });
+    saveLocalCache({ ...loadLocalCache(), meta: merged });
+    lastCloudWriteError = false;
+    return merged;
+  } catch (err) {
+    console.warn("[SpitiDB] Member transaction deferred (falling back to offline write):", err);
+    await syncSet(META_DOC_ID, localNext as unknown as Record<string, unknown>, true);
+    return localNext;
+  }
+}
+
+export async function resetMemberPin(memberId: string): Promise<TripMetaDoc> {
+  return updateMemberInMeta(memberId, {
+    pinHash: DEMO_PIN_HASH,
+    mustChangePin: true
+  });
 }
 
 export async function upsertExpense(expense: ExpenseDoc): Promise<void> {

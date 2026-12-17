@@ -71,6 +71,7 @@ export interface ExpenseDoc {
   category: ExpenseCategory;
   paymentMode: PaymentMode;
   location: SpitiLocation;
+  note?: string;
   date: string; // YYYY-MM-DD
   timestamp: string; // ISO-8601
   createdAt: string;

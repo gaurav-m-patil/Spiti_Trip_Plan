@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
 import { buildUpiLink, formatINR, toPaise } from "../lib/currency";
+import { computeUnifiedBalances, simplifyDebts } from "../lib/settlement";
 import type {
   Member,
   MemberBalance,
+  MemberCollectionStatus,
   PaymentMode,
   SettlementDoc,
   SimplifiedTransfer
@@ -13,8 +15,10 @@ interface BalancesTabProps {
   members: Member[];
   balances: MemberBalance[];
   transfers: SimplifiedTransfer[];
+  poolStatuses: MemberCollectionStatus[];
   settlements: SettlementDoc[];
   totalGroupSpendPaise: number;
+  cashSpentPaise: number;
   kittyRemainingPaise: number;
   kittyTotalInPaise: number;
   canEdit: boolean;
@@ -33,8 +37,10 @@ export function BalancesTab({
   members,
   balances,
   transfers,
+  poolStatuses,
   settlements,
   totalGroupSpendPaise,
+  cashSpentPaise,
   kittyRemainingPaise,
   kittyTotalInPaise,
   canEdit,
@@ -43,10 +49,23 @@ export function BalancesTab({
   onDeleteSettlement
 }: BalancesTabProps) {
   const [copied, setCopied] = useState(false);
+  const [includePoolDues, setIncludePoolDues] = useState(false);
   const [settleTarget, setSettleTarget] = useState<SimplifiedTransfer | null>(null);
   const [settleAmountInput, setSettleAmountInput] = useState("");
   const [settleMode, setSettleMode] = useState<PaymentMode>("UPI");
   const [submitting, setSubmitting] = useState(false);
+
+  const displayedBalances = useMemo(
+    () => (includePoolDues ? computeUnifiedBalances(balances, poolStatuses) : balances),
+    [includePoolDues, balances, poolStatuses]
+  );
+
+  const displayedTransfers = useMemo(
+    () => (includePoolDues ? simplifyDebts(displayedBalances) : transfers),
+    [includePoolDues, displayedBalances, transfers]
+  );
+
+  const cashOverKitty = kittyTotalInPaise > 0 && cashSpentPaise > kittyTotalInPaise;
 
   const memberMap = useMemo(
     () => new Map(members.map((m) => [m.id, m])),
@@ -93,11 +112,15 @@ export function BalancesTab({
       ""
     ];
 
-    if (transfers.length === 0) {
+    if (displayedTransfers.length === 0) {
       lines.push("✅ All settled up! Zero pending dues.");
     } else {
-      lines.push("*Who Pays Whom (Minimum Transfers):*");
-      for (const t of transfers) {
+      lines.push(
+        includePoolDues
+          ? "*Combined Final Settlement (Pool + On-Trip):*"
+          : "*Who Pays Whom (Minimum Transfers):*"
+      );
+      for (const t of displayedTransfers) {
         const from = memberMap.get(t.fromMemberId)?.name ?? t.fromMemberId;
         const to = memberMap.get(t.toMemberId)?.name ?? t.toMemberId;
         lines.push(`• ${from} → ${to}: ${formatINR(t.amountPaise)}`);
@@ -105,7 +128,7 @@ export function BalancesTab({
     }
 
     lines.push("", "*Member Net Balances:*");
-    for (const b of balances) {
+    for (const b of displayedBalances) {
       const sign = b.netPaise > 0 ? "Gets back" : b.netPaise < 0 ? "Owes" : "Settled";
       lines.push(
         `• ${b.member.name}: Paid ${formatINR(b.totalPaidPaise)} | Share ${formatINR(b.fairSharePaise)} | ${sign} ${formatINR(Math.abs(b.netPaise))}`
@@ -149,39 +172,64 @@ export function BalancesTab({
         )}
       </div>
 
+      {/* Cash Burn Alert */}
+      {cashOverKitty && (
+        <div className="flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            Cash spend ({formatINR(cashSpentPaise)}) exceeded Common Kitty pool ({formatINR(kittyTotalInPaise)}) — carry extra cash before Kaza!
+          </span>
+        </div>
+      )}
+
       {/* Minimum Cash Flow Transfers */}
       <div className={`rounded-2xl border p-4 ${cardBg}`}>
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold">Who Pays Whom</h2>
             <p className={`text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-              Simplified to minimum {transfers.length} transfer{transfers.length === 1 ? "" : "s"}
+              Simplified to minimum {displayedTransfers.length} transfer{displayedTransfers.length === 1 ? "" : "s"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={copyWhatsAppSummary}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-              copied
-                ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
-                : isDark
-                ? "border-slate-700 bg-slate-800 text-slate-200 hover:border-cyan-500"
-                : "border-slate-200 bg-slate-100 text-slate-800"
-            }`}
-          >
-            <Copy className="h-3.5 w-3.5" />
-            {copied ? "Copied!" : "WhatsApp Summary"}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIncludePoolDues((v) => !v)}
+              className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                includePoolDues
+                  ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
+                  : isDark
+                  ? "border-slate-700 bg-slate-800 text-slate-300"
+                  : "border-slate-200 bg-slate-100 text-slate-700"
+              }`}
+            >
+              {includePoolDues ? "Pool + Trip ✓" : "+ Pool Dues"}
+            </button>
+            <button
+              type="button"
+              onClick={copyWhatsAppSummary}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                copied
+                  ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                  : isDark
+                  ? "border-slate-700 bg-slate-800 text-slate-200 hover:border-cyan-500"
+                  : "border-slate-200 bg-slate-100 text-slate-800"
+              }`}
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copied ? "Copied!" : "WhatsApp"}
+            </button>
+          </div>
         </div>
 
-        {transfers.length === 0 ? (
+        {displayedTransfers.length === 0 ? (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-300">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             All {members.length} travelers are completely settled up!
           </div>
         ) : (
           <div className="space-y-2.5">
-            {transfers.map((t, idx) => {
+            {displayedTransfers.map((t, idx) => {
               const from = memberMap.get(t.fromMemberId);
               const to = memberMap.get(t.toMemberId);
               if (!from || !to) return null;
@@ -252,7 +300,7 @@ export function BalancesTab({
 
       {/* Member Breakdown Cards */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {balances.map((b) => {
+        {displayedBalances.map((b) => {
           const isPositive = b.netPaise > 0;
           const isNegative = b.netPaise < 0;
           return (

@@ -32,6 +32,7 @@ interface SettingsDrawerProps {
   isDark: boolean;
   onClose: () => void;
   onSaveMeta: (nextMeta: TripMetaDoc, options?: { replaceAllPins?: boolean }) => Promise<void>;
+  onResetMemberPin: (memberId: string) => Promise<void>;
   onAddKitty: (memberId: string, amountPaise: number, note?: string) => Promise<void>;
   onDeleteKitty: (id: string) => Promise<void>;
 }
@@ -49,6 +50,7 @@ export function SettingsDrawer({
   isDark,
   onClose,
   onSaveMeta,
+  onResetMemberPin,
   onAddKitty,
   onDeleteKitty
 }: SettingsDrawerProps) {
@@ -441,6 +443,16 @@ export function SettingsDrawer({
                       isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
                     }`}
                   />
+                  {m.id !== currentUser.id && (
+                    <button
+                      type="button"
+                      onClick={() => onResetMemberPin(m.id)}
+                      title={`Reset ${m.name}'s PIN to 1234`}
+                      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
+                    >
+                      Reset PIN
+                    </button>
+                  )}
                   {members.length > 2 && m.id !== currentUser.id && (
                     <button
                       type="button"

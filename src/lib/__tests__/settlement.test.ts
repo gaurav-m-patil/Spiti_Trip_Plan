@@ -6,6 +6,7 @@ import {
   computeMemberBalances,
   computeShareSplits,
   computeTripCollections,
+  computeUnifiedBalances,
   simplifyDebts
 } from "../settlement";
 import { toPaise } from "../currency";
@@ -339,5 +340,48 @@ describe("Group balances, personal expenses & debt simplification", () => {
     expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-06")).toBe(true);
     expect(canModifyExpense(anjaliExpense, anjali, "2027-02-06")).toBe(true);
     expect(canModifyExpense(anjaliExpense, minal, "2027-02-06")).toBe(false);
+  });
+
+  it("unifies Pool pending dues with On-Trip balances while conserving sum(net) === 0", () => {
+    const members: Member[] = [
+      { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", role: "organizer", sharingTier: "2-sharing" },
+      { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member", sharingTier: "3-sharing" }
+    ];
+    // On-trip: Anjali paid ₹1,000 split equally -> Gaurav owes Anjali ₹500
+    const expenses: ExpenseDoc[] = [
+      makeExpense({
+        id: "exp_u1",
+        amountPaise: toPaise(1000),
+        paidBy: "m2",
+        splits: computeEqualSplits(toPaise(1000), ["m1", "m2"])
+      })
+    ];
+    const { balances } = computeMemberBalances(members, expenses, []);
+
+    // Pool: Anjali's package+GST = 20000 + 1000 = 21000, paid 18000 -> owes Gaurav ₹3,000
+    const pool = computeTripCollections(
+      members,
+      { twoSharingPaise: toPaise(20000), threeSharingPaise: toPaise(20000), gstPercent: 5 },
+      [
+        {
+          id: "col_u1",
+          docType: "collection",
+          memberId: "m2",
+          amountPaise: toPaise(18000),
+          paymentMode: "UPI",
+          date: "2026-12-16",
+          createdAt: "2026-12-16T10:00:00Z",
+          updatedAt: "2026-12-16T10:00:00Z"
+        }
+      ]
+    );
+
+    const unified = computeUnifiedBalances(balances, pool.statuses, "m1");
+    expect(unified.reduce((s, b) => s + b.netPaise, 0)).toBe(0);
+    // Anjali owed Gaurav ₹3,000 from Pool, minus ₹500 Gaurav owed Anjali = Anjali pays Gaurav ₹2,500
+    const transfers = simplifyDebts(unified);
+    expect(transfers).toEqual([
+      { fromMemberId: "m2", toMemberId: "m1", amountPaise: toPaise(2500) }
+    ]);
   });
 });

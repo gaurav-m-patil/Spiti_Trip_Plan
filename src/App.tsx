@@ -1,15 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { BarChart3, Download, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet, X } from "lucide-react";
 import { canMemberLogExpenses, canModifyExpense, EXPENSE_UNLOCK_DATE, getLocalDateStr, isAdminMember } from "./lib/access";
 import { AddExpenseTab } from "./components/AddExpenseTab";
-import { BalancesTab } from "./components/BalancesTab";
 import { Header } from "./components/Header";
-import { InsightsTab } from "./components/InsightsTab";
-import { LedgerTab } from "./components/LedgerTab";
-import { SettingsDrawer } from "./components/SettingsDrawer";
-import { TripPoolTab } from "./components/TripPoolTab";
 import { WhoAreYouModal } from "./components/WhoAreYouModal";
-import { DEFAULT_TRIP_META } from "./lib/constants";
+import { DEFAULT_PACKAGE_TIERS, DEFAULT_TRIP_META } from "./lib/constants";
 import { formatINR } from "./lib/currency";
 import {
   addCollectionPayment,
@@ -20,14 +15,36 @@ import {
   removeExpense,
   removeKittyContribution,
   removeSettlement,
+  resetMemberPin,
   saveTripMeta,
   subscribeTripStore,
   updateMemberInMeta,
   upsertExpense,
   type TripStoreSnapshot
 } from "./lib/firebase";
-import { computeMemberBalances, simplifyDebts } from "./lib/settlement";
+import { computeMemberBalances, computeTripCollections, simplifyDebts } from "./lib/settlement";
 import type { ActiveTab, ExpenseDoc, PaymentMode, TripCollectionDoc, TripMetaDoc } from "./types/trip";
+
+const BalancesTab = lazy(() =>
+  import("./components/BalancesTab").then((m) => ({ default: m.BalancesTab }))
+);
+const TripPoolTab = lazy(() =>
+  import("./components/TripPoolTab").then((m) => ({ default: m.TripPoolTab }))
+);
+const LedgerTab = lazy(() =>
+  import("./components/LedgerTab").then((m) => ({ default: m.LedgerTab }))
+);
+const InsightsTab = lazy(() =>
+  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }))
+);
+const SettingsDrawer = lazy(() =>
+  import("./components/SettingsDrawer").then((m) => ({ default: m.SettingsDrawer }))
+);
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 
 const LS_USER_KEY = "spiti_current_user_v1";
 const LS_THEME_KEY = "spiti_theme_v1";
@@ -58,6 +75,20 @@ export function App() {
   const [isDark, setIsDark] = useState<boolean>(() => {
     return (localStorage.getItem(LS_THEME_KEY) || "dark") === "dark";
   });
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [dismissedInstall, setDismissedInstall] = useState<boolean>(() => {
+    const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches;
+    return Boolean(isStandalone || localStorage.getItem("spiti_install_dismissed_v1"));
+  });
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -122,6 +153,22 @@ export function App() {
   const simplifiedTransfers = useMemo(
     () => simplifyDebts(balanceSummary.balances),
     [balanceSummary.balances]
+  );
+
+  const poolSummary = useMemo(() => {
+    const tiers = {
+      ...DEFAULT_PACKAGE_TIERS,
+      ...(store.meta.packageTiers ?? {})
+    };
+    return computeTripCollections(members, tiers, store.collections);
+  }, [members, store.meta.packageTiers, store.collections]);
+
+  const cashSpentPaise = useMemo(
+    () =>
+      store.expenses
+        .filter((e) => e.splitMode !== "personal" && e.paymentMode === "Cash")
+        .reduce((s, e) => s + e.amountPaise, 0),
+    [store.expenses]
   );
 
   function showToast(msg: string) {
@@ -207,6 +254,13 @@ export function App() {
       updatedAt: now
     });
     showToast(`Recorded ${formatINR(params.amountPaise)} settlement`);
+  }
+
+  async function handleResetMemberPin(memberId: string) {
+    const nextMeta = await resetMemberPin(memberId);
+    setStore((prev) => ({ ...prev, meta: nextMeta }));
+    const name = nextMeta.members.find((m) => m.id === memberId)?.name ?? memberId;
+    showToast(`${name}'s PIN reset to 1234`);
   }
 
   async function handleSaveMeta(nextMeta: TripMetaDoc, options?: { replaceAllPins?: boolean }) {
@@ -308,6 +362,40 @@ export function App() {
       )}
 
       <main className="mx-auto max-w-3xl px-3 pt-3 pb-24 sm:px-4">
+        {!dismissedInstall && installPrompt && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2 text-xs text-cyan-200">
+            <span className="font-medium">Install Spiti Ledger for offline mountain use</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  setInstallPrompt(null);
+                  setDismissedInstall(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 px-2.5 py-1 text-[11px] font-bold text-slate-950"
+              >
+                <Download className="h-3 w-3" /> Install
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem("spiti_install_dismissed_v1", "1");
+                  setDismissedInstall(true);
+                }}
+                className="p-1 text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <Suspense
+          fallback={
+            <div className="py-12 text-center text-xs text-slate-400">Loading view...</div>
+          }
+        >
         {activeTab === "add" && (
           <AddExpenseTab
             members={members}
@@ -326,8 +414,10 @@ export function App() {
             members={members}
             balances={balanceSummary.balances}
             transfers={simplifiedTransfers}
+            poolStatuses={poolSummary.statuses}
             settlements={store.settlements}
             totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
+            cashSpentPaise={cashSpentPaise}
             kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
             kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
             canEdit={canLog}
@@ -374,10 +464,12 @@ export function App() {
             expenses={store.expenses}
             balances={balanceSummary.balances}
             totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
+            poolTotalPaise={poolSummary.totalExpectedPaise}
             budgetPaise={store.meta.budgetPaise}
             isDark={isDark}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Undo / Status Toast */}
@@ -444,22 +536,25 @@ export function App() {
         canDismiss={Boolean(currentUserId)}
       />
 
-      <SettingsDrawer
-        open={showSettings}
-        meta={store.meta}
-        currentUser={activeMember}
-        kitty={store.kitty}
-        kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
-        kittySpentPaise={balanceSummary.kittySpentPaise}
-        kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
-        quotaReads={store.quotaReads}
-        quotaWrites={store.quotaWrites}
-        isDark={isDark}
-        onClose={() => setShowSettings(false)}
-        onSaveMeta={handleSaveMeta}
-        onAddKitty={handleAddKitty}
-        onDeleteKitty={removeKittyContribution}
-      />
+      <Suspense fallback={null}>
+        <SettingsDrawer
+          open={showSettings}
+          meta={store.meta}
+          currentUser={activeMember}
+          kitty={store.kitty}
+          kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
+          kittySpentPaise={balanceSummary.kittySpentPaise}
+          kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
+          quotaReads={store.quotaReads}
+          quotaWrites={store.quotaWrites}
+          isDark={isDark}
+          onClose={() => setShowSettings(false)}
+          onSaveMeta={handleSaveMeta}
+          onResetMemberPin={handleResetMemberPin}
+          onAddKitty={handleAddKitty}
+          onDeleteKitty={removeKittyContribution}
+        />
+      </Suspense>
     </div>
   );
 }

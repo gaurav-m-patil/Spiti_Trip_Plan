@@ -94,3 +94,16 @@
   - Only the individual who logged an expense (`expense.loggedBy === currentUser.id`, or `expense.paidBy === currentUser.id` for personal expenses) can **edit** or **delete** that expense.
   - Other travelers can **view** all group expenses in Ledger, Balances, and Insights, but Edit/Delete controls are hidden on entries they do not own, and mutation handlers reject unauthorized edits/deletes.
   - Combined with the pre-trip gate (`EXPENSE_UNLOCK_DATE = "2027-02-05"`), non-admin travelers cannot log or modify any expenses before `2027-02-05`, and from `2027-02-05` onward each traveler can only edit/delete their own expenses.
+
+## 12. Enterprise v4 — Atomic Transactions, Unified Analytics & Bundle Optimization (Local-First)
+- **Atomic `runTransaction` Updates:** `updateMemberInMeta` and `saveTripMeta` use Firestore `runTransaction` (with local-first `localStorage` commit first) so concurrent PIN/profile updates never race or overwrite each other.
+- **Admin Single-Member PIN Reset:** Organizer (`Gaurav`) can reset any individual traveler's PIN back to demo PIN `1234` (`mustChangePin: true`) without affecting anyone else's PIN or trip rates.
+- **Unified Pool + On-Trip Math:**
+  - `InsightsTab` displays **All-In Spiti Total** (`Package + 5% GST + Tickets + On-Trip Group Spend`) and **True Cost Per Person**.
+  - `BalancesTab` includes an optional **"Include Pool Dues"** toggle to combine pending Pool balances + On-Trip splits into minimum transfers (crediting Organizer `m1` for unpaid Pool dues).
+  - **Cash Burn Alert:** Warns when cumulative `Cash` spend exceeds `Common Kitty` pooled cash.
+- **Privacy, Notes & PWA Polish:**
+  - `personal` expenses (`splitMode === "personal"`) are visible **only** to the creator (`loggedBy === currentUser.id`) in `LedgerTab`.
+  - Optional `note` field on `ExpenseDoc` (displayed cleanly in `LedgerTab`).
+  - Dismissible **Install Offline App** banner when not in standalone PWA mode.
+- **Performance:** Code-split `BalancesTab`, `TripPoolTab`, `LedgerTab`, `InsightsTab`, and `SettingsDrawer` via `React.lazy` + `Suspense`, and separate `firebase` + `lucide-react` into `manualChunks` in `vite.config.ts`.

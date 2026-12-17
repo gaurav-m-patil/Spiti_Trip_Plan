@@ -361,3 +361,29 @@ export function computeTripCollections(
     netAfterTicketsPaise: totalCollectedPaise - totalTicketsPaise
   };
 }
+
+/**
+ * Combines On-Trip MemberBalances with pending Pool (Package + GST + Tickets) dues
+ * credited to the Organizer, preserving sum(netPaise) === 0 for single-pass settlement.
+ */
+export function computeUnifiedBalances(
+  balances: MemberBalance[],
+  poolStatuses: MemberCollectionStatus[],
+  organizerId = "m1"
+): MemberBalance[] {
+  const cloned = balances.map((b) => ({ ...b }));
+  const map = new Map(cloned.map((b) => [b.member.id, b]));
+  const organizer = map.get(organizerId);
+  if (!organizer) return cloned;
+
+  for (const st of poolStatuses) {
+    if (st.member.id === organizerId || st.remainingPaise === 0) continue;
+    const memberBal = map.get(st.member.id);
+    if (!memberBal) continue;
+    // Positive remainingPaise = member owes Organizer; negative = Organizer owes member
+    memberBal.netPaise -= st.remainingPaise;
+    organizer.netPaise += st.remainingPaise;
+  }
+
+  return cloned;
+}
