@@ -317,7 +317,7 @@ describe("Group balances, personal expenses & debt simplification", () => {
     expect(canMemberLogExpenses(member, "2027-02-06")).toBe(true);
   });
 
-  it("allows only the expense creator/owner to edit or delete their expense", () => {
+  it("allows Admin (Gaurav) full access and restricts non-admins to their own expenses from 5 Feb 2027", () => {
     const gaurav: Member = { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", role: "organizer" };
     const anjali: Member = { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member" };
     const minal: Member = { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", role: "member" };
@@ -331,13 +331,13 @@ describe("Group balances, personal expenses & debt simplification", () => {
       splits: { m2: toPaise(600) }
     });
 
-    // Before 5 Feb 2027: Anjali cannot edit yet, and Gaurav cannot edit Anjali's expense either
+    // Before 5 Feb 2027: Gaurav (Admin) has full access; Anjali cannot edit yet
+    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-04")).toBe(true);
     expect(canModifyExpense(anjaliExpense, anjali, "2027-02-04")).toBe(false);
-    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-04")).toBe(false);
 
-    // On/after 5 Feb 2027: only Anjali can edit/delete her expense; Gaurav and Minal cannot
+    // On/after 5 Feb 2027: Gaurav (Admin) & Anjali (owner) can edit/delete; Minal cannot
+    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-06")).toBe(true);
     expect(canModifyExpense(anjaliExpense, anjali, "2027-02-06")).toBe(true);
-    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-06")).toBe(false);
     expect(canModifyExpense(anjaliExpense, minal, "2027-02-06")).toBe(false);
   });
 });

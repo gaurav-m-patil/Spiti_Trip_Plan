@@ -22,14 +22,15 @@ export function canMemberLogExpenses(
 }
 
 /**
- * Only the individual who owns/logged an expense can edit or delete it
- * (and non-admins must also be on/after EXPENSE_UNLOCK_DATE).
+ * Admin (Gaurav) has full access to edit/delete any expense.
+ * Other travelers can only edit/delete their own expenses (from EXPENSE_UNLOCK_DATE onward).
  */
 export function canModifyExpense(
   expense: Pick<ExpenseDoc, "loggedBy" | "paidBy" | "splitMode">,
   member: Member,
   currentDateStr: string = getLocalDateStr()
 ): boolean {
+  if (isAdminMember(member)) return true;
   if (!canMemberLogExpenses(member, currentDateStr)) return false;
   if (expense.loggedBy) {
     return expense.loggedBy === member.id;
