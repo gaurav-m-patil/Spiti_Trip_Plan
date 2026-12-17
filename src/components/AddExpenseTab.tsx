@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
+import { CalendarClock, Check, Lock, MapPin, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
 import {
   CATEGORIES,
   QUICK_FILL_CHIPS,
@@ -230,9 +230,9 @@ export function AddExpenseTab({
         </div>
       )}
 
-      {/* Amount + Payment Mode + Title Hero Card */}
+      {/* Amount + Date + Payment Mode + Description Hero Card */}
       <div className={`rounded-2xl border p-3 ${cardBg}`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 flex-1 items-baseline gap-1">
             <span className="text-2xl font-bold text-slate-400 dark:text-cyan-400">₹</span>
             <input
@@ -249,23 +249,36 @@ export function AddExpenseTab({
             />
           </div>
 
-          <div className={`flex shrink-0 gap-1 rounded-xl p-0.5 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
-            {(["Cash", "UPI", "Card"] as const).map((pm) => (
-              <button
-                key={pm}
-                type="button"
-                onClick={() => setPaymentMode(pm)}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition active:scale-95 ${
-                  paymentMode === pm
-                    ? "bg-slate-900 text-white dark:bg-emerald-500/20 dark:text-emerald-300 shadow-sm"
-                    : isDark
-                    ? "text-slate-400 hover:text-slate-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {pm}
-              </button>
-            ))}
+          <div className="flex shrink-0 items-center gap-1">
+            <input
+              type="date"
+              aria-label="Expense date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={`w-[104px] rounded-xl border px-1.5 py-1 text-[10px] font-semibold outline-none ${
+                isDark
+                  ? "border-slate-800 bg-slate-950/70 text-slate-200"
+                  : "border-slate-200 bg-slate-50 text-slate-800"
+              }`}
+            />
+            <div className={`flex gap-0.5 rounded-xl p-0.5 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
+              {(["Cash", "UPI", "Card"] as const).map((pm) => (
+                <button
+                  key={pm}
+                  type="button"
+                  onClick={() => setPaymentMode(pm)}
+                  className={`rounded-lg px-1.5 py-1 text-[10px] font-semibold transition active:scale-95 ${
+                    paymentMode === pm
+                      ? "bg-slate-900 text-white dark:bg-emerald-500/20 dark:text-emerald-300 shadow-sm"
+                      : isDark
+                      ? "text-slate-400 hover:text-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {pm}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -298,7 +311,7 @@ export function AddExpenseTab({
 
         <input
           type="text"
-          placeholder="What was this for? (e.g. Kaza Maggi & Chai)"
+          placeholder="Description / Note (e.g. Kaza Maggi & Chai)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className={`mt-2 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
@@ -538,75 +551,63 @@ export function AddExpenseTab({
         )}
       </div>
 
-      {/* Category Grid (Compact 4x2) */}
+      {/* Smart Category Icon Dock + Location Pill (Zero Repetitive Grids) */}
       <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="grid grid-cols-4 gap-1">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+              Category:
+            </span>
+            <span className={`truncate text-xs font-bold ${isDark ? "text-cyan-300" : "text-teal-700"}`}>
+              {category}
+            </span>
+          </div>
+
+          <label
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+              isDark
+                ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-300"
+                : "border-teal-600/30 bg-teal-50 text-teal-800"
+            }`}
+          >
+            <MapPin className="h-3 w-3 shrink-0" />
+            <select
+              aria-label="Trip location"
+              value={location}
+              onChange={(e) => setLocation(e.target.value as SpitiLocation)}
+              className="cursor-pointer bg-transparent pr-1 text-[11px] font-semibold outline-none"
+            >
+              {SPITI_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc} className={isDark ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-8 gap-1">
           {CATEGORIES.map((cat) => {
             const active = category === cat.id;
             return (
               <button
                 key={cat.id}
                 type="button"
+                title={cat.id}
+                aria-label={cat.id}
                 onClick={() => setCategory(cat.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-center transition active:scale-95 ${
+                className={`flex h-9 items-center justify-center rounded-xl border transition active:scale-95 ${
                   active
-                    ? `${cat.bgClass} ${cat.textClass}`
+                    ? `${cat.bgClass} ${cat.textClass} ring-1 ring-current`
                     : isDark
                     ? "border-slate-800 bg-slate-950/50 text-slate-400 hover:text-slate-200"
-                    : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900"
                 }`}
               >
-                <CategoryIcon category={cat.id} className="h-3.5 w-3.5" />
-                <span className="truncate text-[9px] font-semibold">{cat.shortLabel}</span>
+                <CategoryIcon category={cat.id} className="h-4 w-4" />
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* Location • Date • Note (Always Visible, Compact Grid) */}
-      <div className={`rounded-2xl border p-2.5 space-y-2 ${cardBg}`}>
-        <div className="grid grid-cols-4 gap-1">
-          {SPITI_LOCATIONS.map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              onClick={() => setLocation(loc)}
-              className={`rounded-lg border px-1.5 py-1 text-[10px] font-medium transition ${
-                location === loc
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
-                  : isDark
-                  ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                  : "border-slate-200 bg-white text-slate-600"
-              }`}
-            >
-              {loc}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex gap-1.5">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium outline-none ${
-              isDark
-                ? "border-slate-800 bg-slate-950/70 text-slate-200"
-                : "border-slate-200 bg-slate-50 text-slate-800"
-            }`}
-          />
-          <input
-            type="text"
-            placeholder="Optional note..."
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className={`min-w-0 flex-1 rounded-xl border px-2.5 py-1.5 text-xs outline-none transition ${
-              isDark
-                ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
-                : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
-            }`}
-          />
         </div>
       </div>
 
