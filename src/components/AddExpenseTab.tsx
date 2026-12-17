@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, ChevronDown, ChevronUp, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
+import { CalendarClock, Check, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
 import {
   CATEGORIES,
   QUICK_FILL_CHIPS,
@@ -60,7 +60,6 @@ export function AddExpenseTab({
   const [location, setLocation] = useState<SpitiLocation>("Kaza");
   const [note, setNote] = useState("");
   const [date, setDate] = useState<string>(todayStr);
-  const [showDetails, setShowDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [lockedNotice, setLockedNotice] = useState(false);
 
@@ -310,7 +309,7 @@ export function AddExpenseTab({
         />
       </div>
 
-      {/* Paid By (Single Horizontal Pill Strip) */}
+      {/* Paid By (No Horizontal Scroll - Compact Grid) */}
       <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
         <div className="mb-1.5 flex items-center justify-between">
           <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
@@ -322,7 +321,7 @@ export function AddExpenseTab({
             </span>
           )}
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+        <div className="grid grid-cols-4 gap-1">
           {members.map((m) => {
             const active = paidBy === m.id;
             const firstName = m.name.split(" ")[0];
@@ -331,7 +330,7 @@ export function AddExpenseTab({
                 key={m.id}
                 type="button"
                 onClick={() => setPaidBy(m.id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                className={`flex items-center gap-1 rounded-xl border px-1.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
                   active
                     ? isDark
                       ? "border-cyan-400 bg-cyan-500/20 text-white"
@@ -342,19 +341,19 @@ export function AddExpenseTab({
                 }`}
               >
                 <span
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-slate-950"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-slate-950"
                   style={{ backgroundColor: m.color }}
                 >
                   {m.initials}
                 </span>
-                <span>{firstName}</span>
+                <span className="truncate">{firstName}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setPaidBy("kitty")}
-            className={`flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
+            className={`flex items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
               paidBy === "kitty"
                 ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
                 : isDark
@@ -363,7 +362,7 @@ export function AddExpenseTab({
             }`}
           >
             <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
-            <span>Kitty</span>
+            <span className="truncate">Kitty</span>
           </button>
         </div>
       </div>
@@ -565,68 +564,50 @@ export function AddExpenseTab({
         </div>
       </div>
 
-      {/* Collapsible Details: Location • Date • Note */}
-      <div className={`rounded-2xl border px-3 py-2 ${cardBg}`}>
-        <button
-          type="button"
-          onClick={() => setShowDetails((prev) => !prev)}
-          className="flex w-full items-center justify-between text-left text-xs"
-        >
-          <span className={`font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-            {location} • {date}{note.trim() ? ` • "${note.trim()}"` : ""}
-          </span>
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
-            {showDetails ? "Hide" : "Location / Date / Note"}
-            {showDetails ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </span>
-        </button>
+      {/* Location • Date • Note (Always Visible, Compact Grid) */}
+      <div className={`rounded-2xl border p-2.5 space-y-2 ${cardBg}`}>
+        <div className="grid grid-cols-4 gap-1">
+          {SPITI_LOCATIONS.map((loc) => (
+            <button
+              key={loc}
+              type="button"
+              onClick={() => setLocation(loc)}
+              className={`rounded-lg border px-1.5 py-1 text-[10px] font-medium transition ${
+                location === loc
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
+                  : isDark
+                  ? "border-slate-800 bg-slate-950/50 text-slate-400"
+                  : "border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {loc}
+            </button>
+          ))}
+        </div>
 
-        {showDetails && (
-          <div className="mt-2.5 space-y-2 border-t border-slate-200 pt-2.5 dark:border-slate-800">
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-              {SPITI_LOCATIONS.map((loc) => (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => setLocation(loc)}
-                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                    location === loc
-                      ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
-                      : isDark
-                      ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                      : "border-slate-200 bg-white text-slate-600"
-                  }`}
-                >
-                  {loc}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium outline-none ${
-                  isDark
-                    ? "border-slate-800 bg-slate-950/70 text-slate-200"
-                    : "border-slate-200 bg-slate-50 text-slate-800"
-                }`}
-              />
-              <input
-                type="text"
-                placeholder="Optional note..."
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none transition ${
-                  isDark
-                    ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
-                    : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
-                }`}
-              />
-            </div>
-          </div>
-        )}
+        <div className="flex gap-1.5">
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium outline-none ${
+              isDark
+                ? "border-slate-800 bg-slate-950/70 text-slate-200"
+                : "border-slate-200 bg-slate-50 text-slate-800"
+            }`}
+          />
+          <input
+            type="text"
+            placeholder="Optional note..."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className={`min-w-0 flex-1 rounded-xl border px-2.5 py-1.5 text-xs outline-none transition ${
+              isDark
+                ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
+                : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
+            }`}
+          />
+        </div>
       </div>
 
       {lockedNotice && (
