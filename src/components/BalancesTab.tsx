@@ -148,7 +148,7 @@ export function BalancesTab({
           <div className={`text-[11px] font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Total Group Spend
           </div>
-          <div className="mt-1 text-xl font-extrabold tabular-nums text-cyan-400">
+          <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900 dark:text-cyan-400">
             {formatINR(totalGroupSpendPaise)}
           </div>
         </div>
@@ -197,7 +197,7 @@ export function BalancesTab({
               onClick={() => setIncludePoolDues((v) => !v)}
               className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                 includePoolDues
-                  ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
                   : isDark
                   ? "border-slate-700 bg-slate-800 text-slate-300"
                   : "border-slate-200 bg-slate-100 text-slate-700"
@@ -223,7 +223,7 @@ export function BalancesTab({
         </div>
 
         {displayedTransfers.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-300">
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             All {members.length} travelers are completely settled up!
           </div>
@@ -267,7 +267,7 @@ export function BalancesTab({
                       </span>
                       <span className="truncate text-xs font-semibold">{to.name}</span>
                     </div>
-                    <span className="shrink-0 text-base font-extrabold tabular-nums text-cyan-400">
+                    <span className="shrink-0 text-base font-extrabold tabular-nums text-slate-900 dark:text-cyan-400">
                       {formatINR(t.amountPaise)}
                     </span>
                   </div>
@@ -327,16 +327,16 @@ export function BalancesTab({
                   <div
                     className={`text-sm font-extrabold tabular-nums ${
                       isPositive
-                        ? "text-emerald-400"
+                        ? "text-emerald-700 dark:text-emerald-400"
                         : isNegative
-                        ? "text-rose-400"
-                        : "text-slate-400"
+                        ? "text-rose-700 dark:text-rose-400"
+                        : "text-slate-500 dark:text-slate-400"
                     }`}
                   >
                     {isPositive ? "+" : ""}
                     {formatINR(b.netPaise)}
                   </div>
-                  <div className={`text-[10px] font-semibold ${isPositive ? "text-emerald-400" : isNegative ? "text-rose-400" : "text-slate-500"}`}>
+                  <div className={`text-[10px] font-semibold ${isPositive ? "text-emerald-700 dark:text-emerald-400" : isNegative ? "text-rose-700 dark:text-rose-400" : "text-slate-500"}`}>
                     {isPositive ? "Gets Back" : isNegative ? "Owes" : "Settled"}
                   </div>
                 </div>

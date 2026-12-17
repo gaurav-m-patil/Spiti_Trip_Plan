@@ -236,7 +236,7 @@ export function AddExpenseTab({
           Amount (₹)
         </label>
         <div className="mt-1 flex items-baseline gap-1.5">
-          <span className="text-3xl font-bold text-cyan-400">₹</span>
+          <span className="text-3xl font-bold text-slate-400 dark:text-cyan-400">₹</span>
           <input
             type="number"
             inputMode="decimal"
@@ -266,13 +266,13 @@ export function AddExpenseTab({
               }}
               className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
                 title === chip.label
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-300"
                   : isDark
                   ? "border-slate-700/80 bg-slate-800/70 text-slate-300 hover:border-slate-600"
                   : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-300"
               }`}
             >
-              <Sparkles className="h-3 w-3 text-cyan-400" />
+              <Sparkles className={`h-3 w-3 ${title === chip.label ? "text-amber-300 dark:text-cyan-400" : "text-teal-700 dark:text-cyan-400"}`} />
               {chip.label}
             </button>
           ))}
@@ -315,10 +315,10 @@ export function AddExpenseTab({
                   active
                     ? isDark
                       ? "border-cyan-400 bg-cyan-500/20 text-white"
-                      : "border-cyan-500 bg-cyan-50 text-cyan-950"
+                      : "border-slate-900 bg-slate-100 text-slate-950"
                     : isDark
                     ? "border-slate-800 bg-slate-950/50 text-slate-300"
-                    : "border-slate-200 bg-slate-50 text-slate-700"
+                    : "border-slate-200 bg-white text-slate-700"
                 }`}
               >
                 <span
@@ -382,7 +382,7 @@ export function AddExpenseTab({
               onClick={() => setSplitMode(mode.id)}
               className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                 splitMode === mode.id
-                  ? "bg-cyan-500 text-slate-950 shadow-sm"
+                  ? "bg-slate-900 text-white dark:bg-cyan-500 dark:text-slate-950 shadow-sm"
                   : isDark
                   ? "text-slate-400 hover:text-slate-200"
                   : "text-slate-600 hover:text-slate-900"
@@ -405,7 +405,7 @@ export function AddExpenseTab({
                   onClick={() => toggleEqualMember(m.id)}
                   className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs transition active:scale-95 ${
                     included
-                      ? "border-cyan-500/50 bg-cyan-500/10"
+                      ? "border-slate-900 bg-slate-50 text-slate-900 dark:border-cyan-500/50 dark:bg-cyan-500/10"
                       : isDark
                       ? "border-slate-800 bg-slate-950/40 opacity-50"
                       : "border-slate-200 bg-slate-50 opacity-50"
@@ -415,15 +415,15 @@ export function AddExpenseTab({
                     <span
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                         included
-                          ? "border-cyan-400 bg-cyan-400 text-slate-950"
-                          : "border-slate-600"
+                          ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-400 dark:text-slate-950"
+                          : "border-slate-400 dark:border-slate-600"
                       }`}
                     >
                       {included && <Check className="h-3 w-3" />}
                     </span>
                     <span className="truncate font-medium">{m.name}</span>
                   </div>
-                  <span className="ml-1 font-semibold tabular-nums text-cyan-700 dark:text-cyan-300">
+                  <span className="ml-1 font-semibold tabular-nums text-teal-700 dark:text-cyan-300">
                     {included && amountPaise > 0 ? formatINR(share) : "—"}
                   </span>
                 </button>
@@ -556,10 +556,10 @@ export function AddExpenseTab({
                 onClick={() => setPaymentMode(pm)}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                   paymentMode === pm
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    ? "border-slate-900 bg-slate-900 text-white dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-300"
                     : isDark
                     ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
+                    : "border-slate-200 bg-white text-slate-600"
                 }`}
               >
                 {pm}
@@ -587,10 +587,10 @@ export function AddExpenseTab({
               onClick={() => setLocation(loc)}
               className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                 location === loc
-                  ? "border-cyan-500 bg-cyan-50 text-cyan-800 dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
                   : isDark
                   ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                  : "border-slate-200 bg-slate-100 text-slate-600"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               {loc}
@@ -627,7 +627,9 @@ export function AddExpenseTab({
             ? isDark
               ? "border border-slate-700 bg-slate-800/80 text-slate-400"
               : "border border-slate-300 bg-slate-200 text-slate-600"
-            : "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            : isDark
+            ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            : "bg-slate-900 text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
         }`}
       >
         {!canEdit ? (

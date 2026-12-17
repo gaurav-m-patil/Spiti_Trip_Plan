@@ -114,3 +114,8 @@
 - **Previewable Add Expense Tab Before 5 Feb 2027:**
   - Non-admin travelers can open and interact with the full **Add Expense** tab (amount, quick chips, split modes, categories) before `2027-02-05`.
   - Tapping **Save** when `!canEdit` does not commit any write and displays a clear message: *"Entries can be logged from 5 Feb 2027 (Admin: Gaurav)"*.
+
+## 14. Enterprise v4.2 — Calm Paper Light Mode (Zero Neon/Blue Glare, High Readability)
+- **Warm Neutral Canvas & Crisp Cards:** Use `#f7f8fa` warm neutral background with pure `#ffffff` cards, `border-slate-200` hairline borders, and soft shadows (`shadow-xs`) — removing all bright sky-blue/cyan gradients in Light Mode.
+- **High-Contrast Ink Typography:** Primary figures and headings in `text-slate-900`, secondary labels in `text-slate-600`, and restrained `teal-700` / `emerald-700` / `amber-700` / `rose-700` semantic accents (zero unprefixed `*-300`/`*-400` neon colors in Light Mode).
+- **Accessible Primary CTAs & Active Pills:** Use high-contrast `bg-slate-900 text-white` or `bg-teal-700 text-white` for primary actions and active segmented controls in Light Mode, preserving the Himalayan Dark Mode untouched.

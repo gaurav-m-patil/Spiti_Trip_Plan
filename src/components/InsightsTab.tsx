@@ -156,8 +156,8 @@ export function InsightsTab({
     <div className="space-y-4 pb-4">
       {/* All-In Spiti Trip Cost (Pool + On-Trip) */}
       {poolTotalPaise > 0 && (
-        <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-sky-200 bg-gradient-to-br from-sky-50 via-white to-emerald-50/70 shadow-sm"}`}>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+        <div className={`rounded-3xl border p-4 ${isDark ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-emerald-500/10" : "border-slate-200 bg-white shadow-xs"}`}>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-cyan-400">
             All-In Spiti Cost (Pool + On-Trip)
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2">
@@ -205,7 +205,7 @@ export function InsightsTab({
       <div className={`rounded-2xl border p-4 ${cardBg}`}>
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold">Budget vs. Actual</span>
-          <span className={`font-semibold tabular-nums ${overBudget ? "text-rose-400" : "text-cyan-400"}`}>
+          <span className={`font-semibold tabular-nums ${overBudget ? "text-rose-700 dark:text-rose-400" : "text-teal-700 dark:text-cyan-400"}`}>
             {budgetPaise > 0
               ? `${formatINR(totalGroupSpendPaise)} / ${formatINR(budgetPaise)}`
               : `${formatINR(totalGroupSpendPaise)} (No budget set)`}
@@ -214,7 +214,7 @@ export function InsightsTab({
         <div className={`mt-2 h-2.5 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
           <div
             className={`h-full rounded-full transition-all ${
-              overBudget ? "bg-rose-500" : "bg-gradient-to-r from-cyan-400 to-emerald-400"
+              overBudget ? "bg-rose-600 dark:bg-rose-500" : "bg-teal-600 dark:bg-gradient-to-r dark:from-cyan-400 dark:to-emerald-400"
             }`}
             style={{ width: `${budgetPct}%` }}
           />

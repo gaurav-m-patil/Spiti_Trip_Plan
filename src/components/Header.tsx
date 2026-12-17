@@ -73,7 +73,13 @@ export function Header({
     >
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-500 text-slate-950 shadow-sm">
+          <div
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-sm ${
+              isDark
+                ? "bg-gradient-to-br from-cyan-400 to-emerald-500 text-slate-950"
+                : "bg-slate-900 text-white"
+            }`}
+          >
             <Mountain className="h-5 w-5" />
           </div>
           <div className="min-w-0">

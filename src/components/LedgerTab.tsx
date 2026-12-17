@@ -228,7 +228,7 @@ export function LedgerTab({
                 <span className={`text-xs font-bold ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                   {dateStr}
                 </span>
-                <span className="text-xs font-semibold tabular-nums text-cyan-400">
+                <span className="text-xs font-semibold tabular-nums text-teal-700 dark:text-cyan-400">
                   {formatINR(dayTotal)}
                 </span>
               </div>

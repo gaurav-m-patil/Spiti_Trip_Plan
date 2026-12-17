@@ -326,7 +326,7 @@ export function App() {
       className={`min-h-screen transition-colors ${
         isDark
           ? "bg-[#060a12] bg-[radial-gradient(ellipse_at_top,_rgba(34,211,238,0.12),_transparent_55%)] text-slate-100"
-          : "bg-gradient-to-b from-sky-50/90 via-slate-50 to-slate-100 text-slate-900"
+          : "bg-[#f7f8fa] text-slate-900"
       }`}
     >
       <Header
@@ -349,7 +349,7 @@ export function App() {
                 : "border-amber-200 bg-amber-50 text-amber-900"
               : isDark
               ? "border-cyan-500/20 bg-cyan-500/10 text-cyan-200"
-              : "border-cyan-200 bg-cyan-50 text-cyan-900"
+              : "border-slate-200 bg-slate-100 text-slate-700"
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -512,10 +512,10 @@ export function App() {
                   active
                     ? isDark
                       ? "text-cyan-400"
-                      : "text-cyan-700"
+                      : "text-slate-950"
                     : isDark
                     ? "text-slate-400 hover:text-slate-200"
-                    : "text-slate-500 hover:text-slate-900"
+                    : "text-slate-400 hover:text-slate-800"
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
