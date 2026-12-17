@@ -213,7 +213,7 @@ export function AddExpenseTab({
     : "border-slate-200 bg-white shadow-sm";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2 pb-2">
+    <form onSubmit={handleSubmit} className="space-y-3 pb-2">
       {editingExpense && (
         <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-700 dark:text-cyan-300">
           <span className="truncate font-semibold">Editing: {editingExpense.title}</span>
@@ -231,7 +231,7 @@ export function AddExpenseTab({
       )}
 
       {/* Amount + Date + Payment Mode + Description Hero Card */}
-      <div className={`rounded-2xl border p-3 ${cardBg}`}>
+      <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 flex-1 items-baseline gap-1">
             <span className="text-2xl font-bold text-slate-400 dark:text-cyan-400">₹</span>
@@ -314,7 +314,7 @@ export function AddExpenseTab({
           placeholder="Description / Note (e.g. Kaza Maggi & Chai)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className={`mt-2 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+          className={`mt-2.5 w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition ${
             isDark
               ? "border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500"
               : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
@@ -323,13 +323,13 @@ export function AddExpenseTab({
       </div>
 
       {/* Paid By (Balanced 3x2 Grid, Full First Names) */}
-      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+      <div className={`rounded-2xl border p-3 ${cardBg}`}>
+        <div className="mb-2 flex items-center justify-between">
+          <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Paid By
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 gap-2">
           {members.map((m) => {
             const active = paidBy === m.id;
             const firstName = m.name.split(" ")[0];
@@ -338,7 +338,7 @@ export function AddExpenseTab({
                 key={m.id}
                 type="button"
                 onClick={() => setPaidBy(m.id)}
-                className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition active:scale-95 ${
                   active
                     ? isDark
                       ? "border-cyan-400 bg-cyan-500/20 text-white"
@@ -362,9 +362,9 @@ export function AddExpenseTab({
       </div>
 
       {/* Split Mode */}
-      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+      <div className={`rounded-2xl border p-3 ${cardBg}`}>
+        <div className="mb-2 flex items-center justify-between">
+          <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Split Mode
           </span>
           {splitMode === "exact" && amountPaise > 0 && (
@@ -393,7 +393,7 @@ export function AddExpenseTab({
               key={mode.id}
               type="button"
               onClick={() => setSplitMode(mode.id)}
-              className={`rounded-lg py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                 splitMode === mode.id
                   ? "bg-slate-900 text-white dark:bg-cyan-500 dark:text-slate-950 shadow-sm"
                   : isDark
@@ -407,7 +407,7 @@ export function AddExpenseTab({
         </div>
 
         {splitMode === "equal" && (
-          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+          <div className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-6">
             {members.map((m) => {
               const included = equalMembers.includes(m.id);
               const share = resolvedSplits[m.id] ?? 0;
@@ -417,7 +417,7 @@ export function AddExpenseTab({
                   key={m.id}
                   type="button"
                   onClick={() => toggleEqualMember(m.id)}
-                  className={`flex items-center justify-between rounded-xl border px-2 py-1.5 text-[11px] transition active:scale-95 ${
+                  className={`flex items-center justify-between rounded-xl border px-2 py-2 text-xs transition active:scale-95 ${
                     included
                       ? "border-slate-900 bg-slate-50 text-slate-900 dark:border-cyan-500/50 dark:bg-cyan-500/10 dark:text-slate-100"
                       : isDark
@@ -533,10 +533,10 @@ export function AddExpenseTab({
       </div>
 
       {/* Smart Category Icon Dock + Location Pill (Zero Repetitive Grids) */}
-      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="mb-2 flex items-center justify-between gap-2">
+      <div className={`rounded-2xl border p-3 ${cardBg}`}>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+            <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
               Category:
             </span>
             <span className={`truncate text-xs font-bold ${isDark ? "text-cyan-300" : "text-teal-700"}`}>
@@ -567,7 +567,7 @@ export function AddExpenseTab({
           </label>
         </div>
 
-        <div className="grid grid-cols-8 gap-1">
+        <div className="grid grid-cols-8 gap-1.5">
           {CATEGORIES.map((cat) => {
             const active = category === cat.id;
             return (
@@ -577,7 +577,7 @@ export function AddExpenseTab({
                 title={cat.id}
                 aria-label={cat.id}
                 onClick={() => setCategory(cat.id)}
-                className={`flex h-9 items-center justify-center rounded-xl border transition active:scale-95 ${
+                className={`flex h-10 items-center justify-center rounded-xl border transition active:scale-95 ${
                   active
                     ? `${cat.bgClass} ${cat.textClass} ring-1 ring-current`
                     : isDark
@@ -603,7 +603,7 @@ export function AddExpenseTab({
       <button
         type="submit"
         disabled={canEdit ? !isValid || saving : false}
-        className={`w-full rounded-2xl py-3 text-sm font-bold transition active:scale-[0.99] ${
+        className={`w-full rounded-2xl py-3.5 text-sm font-bold transition active:scale-[0.99] ${
           !canEdit
             ? isDark
               ? "border border-slate-700 bg-slate-800/80 text-slate-400"
