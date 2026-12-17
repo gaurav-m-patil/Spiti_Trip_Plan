@@ -405,10 +405,10 @@ export function AddExpenseTab({
                   onClick={() => toggleEqualMember(m.id)}
                   className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs transition active:scale-95 ${
                     included
-                      ? "border-slate-900 bg-slate-50 text-slate-900 dark:border-cyan-500/50 dark:bg-cyan-500/10"
+                      ? "border-slate-900 bg-slate-50 text-slate-900 dark:border-cyan-500/50 dark:bg-cyan-500/10 dark:text-slate-100"
                       : isDark
-                      ? "border-slate-800 bg-slate-950/40 opacity-50"
-                      : "border-slate-200 bg-slate-50 opacity-50"
+                      ? "border-slate-800 bg-slate-950/40 text-slate-400 opacity-50"
+                      : "border-slate-200 bg-slate-50 text-slate-500 opacity-50"
                   }`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
