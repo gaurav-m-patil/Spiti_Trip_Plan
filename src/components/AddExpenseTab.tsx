@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, Lock, MapPin, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
+import { CalendarClock, Check, Lock, MapPin, Minus, Plus, Sparkles, X } from "lucide-react";
 import {
   CATEGORIES,
   QUICK_FILL_CHIPS,
@@ -39,7 +39,7 @@ function todayStr(): string {
 export function AddExpenseTab({
   members,
   currentUserId,
-  kittyRemainingPaise,
+  kittyRemainingPaise: _kittyRemainingPaise,
   editingExpense,
   canEdit,
   isDark,
@@ -322,34 +322,12 @@ export function AddExpenseTab({
         />
       </div>
 
-      {/* Paid By (Balanced 3x2 Grid, Full First Names + Compact Kitty Pill in Header) */}
+      {/* Paid By (Balanced 3x2 Grid, Full First Names) */}
       <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-              Paid By
-            </span>
-            {paidBy === "kitty" && (
-              <span className="text-[10px] font-medium text-emerald-500 dark:text-emerald-400 tabular-nums">
-                Kitty Bal: {formatINR(kittyRemainingPaise)}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setPaidBy("kitty")}
-            title="Pay from Common Cash Kitty"
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition active:scale-95 ${
-              paidBy === "kitty"
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
-                : isDark
-                ? "border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Wallet className="h-3 w-3 shrink-0 text-emerald-500 dark:text-emerald-400" />
-            <span>Common Kitty</span>
-          </button>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+            Paid By
+          </span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           {members.map((m) => {

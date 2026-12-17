@@ -5,7 +5,6 @@ import {
   EyeOff,
   KeyRound,
   Lock,
-  Plus,
   RefreshCw,
   RotateCcw,
   Shield,
@@ -13,11 +12,10 @@ import {
   User,
   UserPlus,
   Users,
-  Wallet,
   X
 } from "lucide-react";
 import { DEFAULT_MEMBERS, DEFAULT_PACKAGE_TIERS, MEMBER_COLOR_PALETTE } from "../lib/constants";
-import { formatINR, toPaise } from "../lib/currency";
+import { toPaise } from "../lib/currency";
 import { decodeAdminPin, DEMO_PIN, DEMO_PIN_HASH, encodeAdminPin, hashPin } from "../lib/pin";
 import type { KittyContributionDoc, Member, TripMetaDoc } from "../types/trip";
 
@@ -43,18 +41,18 @@ export function SettingsDrawer({
   open,
   meta,
   currentUser,
-  kitty,
-  kittyTotalInPaise,
-  kittySpentPaise,
-  kittyRemainingPaise,
+  kitty: _kitty,
+  kittyTotalInPaise: _kittyTotalInPaise,
+  kittySpentPaise: _kittySpentPaise,
+  kittyRemainingPaise: _kittyRemainingPaise,
   quotaReads,
   quotaWrites,
   isDark,
   onClose,
   onSaveMeta,
   onResetMemberPin,
-  onAddKitty,
-  onDeleteKitty
+  onAddKitty: _onAddKitty,
+  onDeleteKitty: _onDeleteKitty
 }: SettingsDrawerProps) {
   const isOrganizer = currentUser.role === "organizer" || currentUser.id === "m1";
 
@@ -70,10 +68,6 @@ export function SettingsDrawer({
   const [members, setMembers] = useState<Member[]>(meta.members);
   const [budgetInput, setBudgetInput] = useState(String(meta.budgetPaise / 100));
   const [revealedPins, setRevealedPins] = useState<Record<string, boolean>>({});
-
-  // Common Kitty
-  const [kittyMemberId, setKittyMemberId] = useState(currentUser.id);
-  const [kittyAmountInput, setKittyAmountInput] = useState("5000");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -85,7 +79,6 @@ export function SettingsDrawer({
     setPinError(null);
     setMembers(meta.members);
     setBudgetInput(String(meta.budgetPaise / 100));
-    setKittyMemberId(currentUser.id);
   }, [currentUser, meta, open]);
 
   if (!open) return null;
@@ -189,14 +182,6 @@ export function SettingsDrawer({
   function handleRemoveMember(id: string) {
     if (!isOrganizer || members.length <= 2 || id === currentUser.id) return;
     setMembers((prev) => prev.filter((m) => m.id !== id));
-  }
-
-  async function handleAddKitty(e: React.FormEvent) {
-    e.preventDefault();
-    const paise = toPaise(parseFloat(kittyAmountInput));
-    if (paise <= 0) return;
-    await onAddKitty(kittyMemberId, paise, "Common cash pool");
-    setKittyAmountInput("");
   }
 
   return (
@@ -325,79 +310,7 @@ export function SettingsDrawer({
           </button>
         </form>
 
-        {/* 2. Common Cash Pool (Kitty) */}
-        <div className={`mb-5 rounded-2xl border p-4 ${isDark ? "border-emerald-500/25 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50/50"}`}>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-              <Wallet className="h-4 w-4" /> Common Cash Pool (Kitty)
-            </span>
-            <span className="text-sm font-extrabold tabular-nums text-emerald-400">
-              {formatINR(kittyRemainingPaise)} left
-            </span>
-          </div>
-          <p className={`mb-3 text-[11px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>
-            Pooled: {formatINR(kittyTotalInPaise)} • Spent: {formatINR(kittySpentPaise)}
-          </p>
-
-          <form onSubmit={handleAddKitty} className="flex gap-1.5">
-            <select
-              value={kittyMemberId}
-              onChange={(e) => setKittyMemberId(e.target.value)}
-              className={`rounded-xl border px-2 py-1.5 text-xs outline-none ${
-                isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-white"
-              }`}
-            >
-              {meta.members.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              inputMode="decimal"
-              placeholder="₹5000"
-              value={kittyAmountInput}
-              onChange={(e) => setKittyAmountInput(e.target.value)}
-              className={`w-24 rounded-xl border px-2.5 py-1.5 text-xs font-semibold tabular-nums outline-none ${
-                isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-white"
-              }`}
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950"
-            >
-              <Plus className="h-3.5 w-3.5" /> Add
-            </button>
-          </form>
-
-          {kitty.length > 0 && (
-            <div className="mt-3 space-y-1.5">
-              {kitty.map((k) => {
-                const name = meta.members.find((m) => m.id === k.memberId)?.name ?? k.memberId;
-                return (
-                  <div
-                    key={k.id}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
-                      isDark ? "bg-slate-900/70" : "bg-white"
-                    }`}
-                  >
-                    <span>
-                      <strong>{name}</strong> pooled {formatINR(k.amountPaise)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteKitty(k.id)}
-                      className="text-slate-400 hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* 3. Organizer-Only Trip Controls (Hidden from non-organizers; no other member's PIN/UPI exposed) */}
+        {/* 2. Organizer-Only Trip Controls (Hidden from non-organizers; no other member's PIN/UPI exposed) */}
         {isOrganizer && (
           <form
             onSubmit={handleSaveOrganizerSettings}

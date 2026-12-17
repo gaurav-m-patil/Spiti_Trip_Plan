@@ -155,7 +155,6 @@ export function LedgerTab({
               {members.map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
-              <option value="kitty">Common Kitty</option>
             </select>
 
             <select
