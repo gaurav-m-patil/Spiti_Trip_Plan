@@ -322,19 +322,36 @@ export function AddExpenseTab({
         />
       </div>
 
-      {/* Paid By (No Horizontal Scroll - Compact Grid) */}
+      {/* Paid By (Balanced 3x2 Grid, Full First Names + Compact Kitty Pill in Header) */}
       <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-            Paid By
-          </span>
-          {paidBy === "kitty" && (
-            <span className="text-[10px] font-medium text-emerald-500 dark:text-emerald-400 tabular-nums">
-              Kitty Bal: {formatINR(kittyRemainingPaise)}
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+              Paid By
             </span>
-          )}
+            {paidBy === "kitty" && (
+              <span className="text-[10px] font-medium text-emerald-500 dark:text-emerald-400 tabular-nums">
+                Kitty Bal: {formatINR(kittyRemainingPaise)}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaidBy("kitty")}
+            title="Pay from Common Cash Kitty"
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition active:scale-95 ${
+              paidBy === "kitty"
+                ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
+                : isDark
+                ? "border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200"
+                : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Wallet className="h-3 w-3 shrink-0 text-emerald-500 dark:text-emerald-400" />
+            <span>Common Kitty</span>
+          </button>
         </div>
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-3 gap-1.5">
           {members.map((m) => {
             const active = paidBy === m.id;
             const firstName = m.name.split(" ")[0];
@@ -343,7 +360,7 @@ export function AddExpenseTab({
                 key={m.id}
                 type="button"
                 onClick={() => setPaidBy(m.id)}
-                className={`flex items-center gap-1 rounded-xl border px-1.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition active:scale-95 ${
                   active
                     ? isDark
                       ? "border-cyan-400 bg-cyan-500/20 text-white"
@@ -354,7 +371,7 @@ export function AddExpenseTab({
                 }`}
               >
                 <span
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-slate-950"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-slate-950"
                   style={{ backgroundColor: m.color }}
                 >
                   {m.initials}
@@ -363,20 +380,6 @@ export function AddExpenseTab({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setPaidBy("kitty")}
-            className={`flex items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
-              paidBy === "kitty"
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
-                : isDark
-                ? "border-slate-800 bg-slate-950/50 text-slate-300"
-                : "border-slate-200 bg-slate-50 text-slate-700"
-            }`}
-          >
-            <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
-            <span className="truncate">Kitty</span>
-          </button>
         </div>
       </div>
 
