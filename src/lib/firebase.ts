@@ -61,6 +61,22 @@ export function makeDocId(prefix: "exp" | "stl" | "kit" | "col"): string {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function normalizeMeta(raw: unknown): TripMetaDoc {
   const data = (raw && typeof raw === "object" ? raw : {}) as Partial<TripMetaDoc>;
   return {
@@ -279,11 +295,13 @@ async function syncSet(docId: string, payload: Record<string, unknown>, merge = 
   if (!db) return;
   quotaWrites += 1;
   try {
-    await setDoc(doc(db, COLLECTION_NAME, docId), payload, merge ? { merge: true } : {});
+    await setDoc(doc(db, COLLECTION_NAME, docId), stripUndefined(payload), merge ? { merge: true } : {});
     lastCloudWriteError = false;
   } catch (err) {
     lastCloudWriteError = true;
     console.warn(`[SpitiDB] Cloud sync deferred for ${docId} (saved locally):`, err);
+  } finally {
+    emitCurrentLocalState();
   }
 }
 
@@ -296,6 +314,8 @@ async function syncDelete(docId: string): Promise<void> {
   } catch (err) {
     lastCloudWriteError = true;
     console.warn(`[SpitiDB] Cloud delete deferred for ${docId} (removed locally):`, err);
+  } finally {
+    emitCurrentLocalState();
   }
 }
 
@@ -342,11 +362,12 @@ export async function saveTripMeta(
           })
         };
       }
-      tx.set(metaRef, finalPayload as unknown as Record<string, unknown>, { merge: true });
+      tx.set(metaRef, stripUndefined(finalPayload) as unknown as Record<string, unknown>, { merge: true });
       return finalPayload;
     });
     saveLocalCache({ ...loadLocalCache(), meta: merged });
     lastCloudWriteError = false;
+    emitCurrentLocalState();
   } catch (err) {
     // Offline or network unavailable: fall back to queued setDoc for local persistence
     console.warn("[SpitiDB] Transaction deferred (falling back to offline write):", err);
@@ -380,11 +401,12 @@ export async function updateMemberInMeta(
         members: base.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
         updatedAt: new Date().toISOString()
       };
-      tx.set(metaRef, next as unknown as Record<string, unknown>, { merge: true });
+      tx.set(metaRef, stripUndefined(next) as unknown as Record<string, unknown>, { merge: true });
       return next;
     });
     saveLocalCache({ ...loadLocalCache(), meta: merged });
     lastCloudWriteError = false;
+    emitCurrentLocalState();
     return merged;
   } catch (err) {
     console.warn("[SpitiDB] Member transaction deferred (falling back to offline write):", err);
