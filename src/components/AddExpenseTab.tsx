@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, ChevronUp, Lock, Minus, Plus, Sparkles, Wallet, X } from "lucide-react";
 import {
   CATEGORIES,
   QUICK_FILL_CHIPS,
@@ -60,6 +60,7 @@ export function AddExpenseTab({
   const [location, setLocation] = useState<SpitiLocation>("Kaza");
   const [note, setNote] = useState("");
   const [date, setDate] = useState<string>(todayStr);
+  const [showDetails, setShowDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [lockedNotice, setLockedNotice] = useState(false);
 
@@ -213,46 +214,64 @@ export function AddExpenseTab({
     : "border-slate-200 bg-white shadow-sm";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3.5 pb-4">
+    <form onSubmit={handleSubmit} className="space-y-2 pb-2">
       {editingExpense && (
-        <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3.5 py-2 text-xs text-cyan-300">
-          <span className="font-semibold">Editing: {editingExpense.title}</span>
+        <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-700 dark:text-cyan-300">
+          <span className="truncate font-semibold">Editing: {editingExpense.title}</span>
           <button
             type="button"
             onClick={() => {
               onCancelEdit();
               resetForm();
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900/60 px-2 py-1 text-slate-200 hover:bg-slate-800"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900/10 px-2 py-0.5 text-slate-700 hover:bg-slate-900/20 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <X className="h-3.5 w-3.5" /> Cancel
+            <X className="h-3 w-3" /> Cancel
           </button>
         </div>
       )}
 
-      {/* Amount Hero Card */}
-      <div className={`rounded-2xl border p-4 ${cardBg}`}>
-        <label className={`block text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-          Amount (₹)
-        </label>
-        <div className="mt-1 flex items-baseline gap-1.5">
-          <span className="text-3xl font-bold text-slate-400 dark:text-cyan-400">₹</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            placeholder="0"
-            value={amountInput}
-            onChange={(e) => setAmountInput(e.target.value)}
-            className={`w-full bg-transparent text-4xl font-extrabold tracking-tight tabular-nums outline-none placeholder:text-slate-600 ${
-              isDark ? "text-white" : "text-slate-900"
-            }`}
-          />
+      {/* Amount + Payment Mode + Title Hero Card */}
+      <div className={`rounded-2xl border p-3 ${cardBg}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-baseline gap-1">
+            <span className="text-2xl font-bold text-slate-400 dark:text-cyan-400">₹</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              placeholder="0"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              className={`w-full min-w-0 bg-transparent text-3xl font-extrabold tracking-tight tabular-nums outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600 ${
+                isDark ? "text-white" : "text-slate-900"
+              }`}
+            />
+          </div>
+
+          <div className={`flex shrink-0 gap-1 rounded-xl p-0.5 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
+            {(["Cash", "UPI", "Card"] as const).map((pm) => (
+              <button
+                key={pm}
+                type="button"
+                onClick={() => setPaymentMode(pm)}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition active:scale-95 ${
+                  paymentMode === pm
+                    ? "bg-slate-900 text-white dark:bg-emerald-500/20 dark:text-emerald-300 shadow-sm"
+                    : isDark
+                    ? "text-slate-400 hover:text-slate-200"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {pm}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Smart Quick-Fill Chips */}
-        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           {QUICK_FILL_CHIPS.map((chip) => (
             <button
               key={chip.label}
@@ -264,7 +283,7 @@ export function AddExpenseTab({
                   setAmountInput(String(chip.defaultAmount));
                 }
               }}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition active:scale-95 ${
                 title === chip.label
                   ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-300"
                   : isDark
@@ -272,7 +291,7 @@ export function AddExpenseTab({
                   : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-300"
               }`}
             >
-              <Sparkles className={`h-3 w-3 ${title === chip.label ? "text-amber-300 dark:text-cyan-400" : "text-teal-700 dark:text-cyan-400"}`} />
+              <Sparkles className={`h-2.5 w-2.5 ${title === chip.label ? "text-amber-300 dark:text-cyan-400" : "text-teal-700 dark:text-cyan-400"}`} />
               {chip.label}
             </button>
           ))}
@@ -283,7 +302,7 @@ export function AddExpenseTab({
           placeholder="What was this for? (e.g. Kaza Maggi & Chai)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className={`mt-2.5 w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition ${
+          className={`mt-2 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
             isDark
               ? "border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500"
               : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
@@ -291,27 +310,28 @@ export function AddExpenseTab({
         />
       </div>
 
-      {/* Paid By */}
-      <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
-        <div className="mb-2 flex items-center justify-between">
-          <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+      {/* Paid By (Single Horizontal Pill Strip) */}
+      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Paid By
           </span>
           {paidBy === "kitty" && (
-            <span className="text-[11px] font-medium text-emerald-400 tabular-nums">
+            <span className="text-[10px] font-medium text-emerald-500 dark:text-emerald-400 tabular-nums">
               Kitty Bal: {formatINR(kittyRemainingPaise)}
             </span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           {members.map((m) => {
             const active = paidBy === m.id;
+            const firstName = m.name.split(" ")[0];
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setPaidBy(m.id)}
-                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition active:scale-95 ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition active:scale-95 ${
                   active
                     ? isDark
                       ? "border-cyan-400 bg-cyan-500/20 text-white"
@@ -322,42 +342,42 @@ export function AddExpenseTab({
                 }`}
               >
                 <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-slate-950"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-slate-950"
                   style={{ backgroundColor: m.color }}
                 >
                   {m.initials}
                 </span>
-                <span className="truncate">{m.name}</span>
+                <span>{firstName}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setPaidBy("kitty")}
-            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition active:scale-95 ${
+            className={`flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
               paidBy === "kitty"
-                ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
                 : isDark
                 ? "border-slate-800 bg-slate-950/50 text-slate-300"
                 : "border-slate-200 bg-slate-50 text-slate-700"
             }`}
           >
-            <Wallet className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="truncate">Kitty</span>
+            <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+            <span>Kitty</span>
           </button>
         </div>
       </div>
 
       {/* Split Mode */}
-      <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
-        <div className="mb-2.5 flex items-center justify-between">
-          <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Split Mode
           </span>
           {splitMode === "exact" && amountPaise > 0 && (
             <span
-              className={`text-xs font-semibold tabular-nums ${
-                exactRemainingPaise === 0 ? "text-emerald-400" : "text-amber-400"
+              className={`text-[11px] font-semibold tabular-nums ${
+                exactRemainingPaise === 0 ? "text-emerald-500 dark:text-emerald-400" : "text-amber-500 dark:text-amber-400"
               }`}
             >
               {exactRemainingPaise === 0
@@ -367,7 +387,7 @@ export function AddExpenseTab({
           )}
         </div>
 
-        <div className={`grid grid-cols-4 gap-1 rounded-xl p-1 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
+        <div className={`grid grid-cols-4 gap-1 rounded-xl p-0.5 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
           {(
             [
               { id: "equal", label: "Equal" },
@@ -380,7 +400,7 @@ export function AddExpenseTab({
               key={mode.id}
               type="button"
               onClick={() => setSplitMode(mode.id)}
-              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg py-1 text-[11px] font-semibold transition ${
                 splitMode === mode.id
                   ? "bg-slate-900 text-white dark:bg-cyan-500 dark:text-slate-950 shadow-sm"
                   : isDark
@@ -394,16 +414,17 @@ export function AddExpenseTab({
         </div>
 
         {splitMode === "equal" && (
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {members.map((m) => {
               const included = equalMembers.includes(m.id);
               const share = resolvedSplits[m.id] ?? 0;
+              const firstName = m.name.split(" ")[0];
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => toggleEqualMember(m.id)}
-                  className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs transition active:scale-95 ${
+                  className={`flex items-center justify-between rounded-xl border px-2 py-1.5 text-[11px] transition active:scale-95 ${
                     included
                       ? "border-slate-900 bg-slate-50 text-slate-900 dark:border-cyan-500/50 dark:bg-cyan-500/10 dark:text-slate-100"
                       : isDark
@@ -411,21 +432,23 @@ export function AddExpenseTab({
                       : "border-slate-200 bg-slate-50 text-slate-500 opacity-50"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-1">
                     <span
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
                         included
                           ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-400 dark:text-slate-950"
                           : "border-slate-400 dark:border-slate-600"
                       }`}
                     >
-                      {included && <Check className="h-3 w-3" />}
+                      {included && <Check className="h-2.5 w-2.5" />}
                     </span>
-                    <span className="truncate font-medium">{m.name}</span>
+                    <span className="truncate font-medium">{firstName}</span>
                   </div>
-                  <span className="ml-1 font-semibold tabular-nums text-teal-700 dark:text-cyan-300">
-                    {included && amountPaise > 0 ? formatINR(share) : "—"}
-                  </span>
+                  {amountPaise > 0 && included && (
+                    <span className="ml-0.5 shrink-0 text-[10px] font-semibold tabular-nums text-teal-700 dark:text-cyan-300">
+                      {formatINR(share)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -433,16 +456,16 @@ export function AddExpenseTab({
         )}
 
         {splitMode === "exact" && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
             {members.map((m) => (
               <div
                 key={m.id}
-                className={`flex items-center justify-between rounded-xl border px-2.5 py-1.5 ${
+                className={`flex items-center justify-between rounded-xl border px-2.5 py-1 ${
                   isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
                 }`}
               >
-                <span className="text-xs font-medium">{m.name}</span>
-                <div className="flex items-center gap-1">
+                <span className="truncate text-xs font-medium">{m.name.split(" ")[0]}</span>
+                <div className="flex items-center gap-0.5">
                   <span className="text-xs text-slate-400">₹</span>
                   <input
                     type="number"
@@ -454,7 +477,7 @@ export function AddExpenseTab({
                     onChange={(e) =>
                       setExactInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
                     }
-                    className="w-20 bg-transparent text-right text-sm font-semibold tabular-nums outline-none"
+                    className="w-16 bg-transparent text-right text-xs font-semibold tabular-nums outline-none"
                   />
                 </div>
               </div>
@@ -463,44 +486,44 @@ export function AddExpenseTab({
         )}
 
         {splitMode === "shares" && (
-          <div className="mt-3 space-y-2">
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
             {members.map((m) => {
               const weight = shares[m.id] ?? 0;
               const sharePaise = resolvedSplits[m.id] ?? 0;
               return (
                 <div
                   key={m.id}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 ${
+                  className={`flex items-center justify-between rounded-xl border px-2 py-1 ${
                     isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
                   }`}
                 >
-                  <div>
-                    <span className="text-xs font-semibold">{m.name}</span>
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-semibold">{m.name.split(" ")[0]}</div>
                     {amountPaise > 0 && (
-                      <span className="ml-2 text-xs tabular-nums text-cyan-400">
+                      <div className="text-[10px] tabular-nums text-cyan-600 dark:text-cyan-400">
                         {formatINR(sharePaise)}
-                      </span>
+                      </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() =>
                         setShares((prev) => ({ ...prev, [m.id]: Math.max(0, (prev[m.id] ?? 0) - 1) }))
                       }
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 active:scale-95"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <Minus className="h-3.5 w-3.5" />
+                      <Minus className="h-3 w-3" />
                     </button>
-                    <span className="w-6 text-center text-xs font-bold tabular-nums">{weight}x</span>
+                    <span className="w-5 text-center text-[11px] font-bold tabular-nums">{weight}x</span>
                     <button
                       type="button"
                       onClick={() =>
                         setShares((prev) => ({ ...prev, [m.id]: (prev[m.id] ?? 0) + 1 }))
                       }
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 active:scale-95"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-3 w-3" />
                     </button>
                   </div>
                 </div>
@@ -510,18 +533,15 @@ export function AddExpenseTab({
         )}
 
         {splitMode === "personal" && (
-          <p className={`mt-2.5 text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+          <p className={`mt-2 text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             Tracked in personal stats only — does not affect group split balances.
           </p>
         )}
       </div>
 
-      {/* Category Grid */}
-      <div className={`rounded-2xl border p-3.5 ${cardBg}`}>
-        <span className={`mb-2 block text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-          Category
-        </span>
-        <div className="grid grid-cols-4 gap-1.5">
+      {/* Category Grid (Compact 4x2) */}
+      <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
+        <div className="grid grid-cols-4 gap-1">
           {CATEGORIES.map((cat) => {
             const active = category === cat.id;
             return (
@@ -529,7 +549,7 @@ export function AddExpenseTab({
                 key={cat.id}
                 type="button"
                 onClick={() => setCategory(cat.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition active:scale-95 ${
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-center transition active:scale-95 ${
                   active
                     ? `${cat.bgClass} ${cat.textClass}`
                     : isDark
@@ -537,82 +557,80 @@ export function AddExpenseTab({
                     : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <CategoryIcon category={cat.id} className="h-4 w-4" />
-                <span className="truncate text-[10px] font-semibold">{cat.shortLabel}</span>
+                <CategoryIcon category={cat.id} className="h-3.5 w-3.5" />
+                <span className="truncate text-[9px] font-semibold">{cat.shortLabel}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Payment Mode + Location + Date */}
-      <div className={`rounded-2xl border p-3.5 space-y-3 ${cardBg}`}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex gap-1.5">
-            {(["Cash", "UPI", "Card"] as const).map((pm) => (
-              <button
-                key={pm}
-                type="button"
-                onClick={() => setPaymentMode(pm)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-                  paymentMode === pm
-                    ? "border-slate-900 bg-slate-900 text-white dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-300"
-                    : isDark
-                    ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                    : "border-slate-200 bg-white text-slate-600"
+      {/* Collapsible Details: Location • Date • Note */}
+      <div className={`rounded-2xl border px-3 py-2 ${cardBg}`}>
+        <button
+          type="button"
+          onClick={() => setShowDetails((prev) => !prev)}
+          className="flex w-full items-center justify-between text-left text-xs"
+        >
+          <span className={`font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+            {location} • {date}{note.trim() ? ` • "${note.trim()}"` : ""}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+            {showDetails ? "Hide" : "Location / Date / Note"}
+            {showDetails ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </span>
+        </button>
+
+        {showDetails && (
+          <div className="mt-2.5 space-y-2 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              {SPITI_LOCATIONS.map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  onClick={() => setLocation(loc)}
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    location === loc
+                      ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
+                      : isDark
+                      ? "border-slate-800 bg-slate-950/50 text-slate-400"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  {loc}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium outline-none ${
+                  isDark
+                    ? "border-slate-800 bg-slate-950/70 text-slate-200"
+                    : "border-slate-200 bg-slate-50 text-slate-800"
                 }`}
-              >
-                {pm}
-              </button>
-            ))}
+              />
+              <input
+                type="text"
+                placeholder="Optional note..."
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none transition ${
+                  isDark
+                    ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
+                    : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
+                }`}
+              />
+            </div>
           </div>
-
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium outline-none ${
-              isDark
-                ? "border-slate-800 bg-slate-950/70 text-slate-200"
-                : "border-slate-200 bg-slate-50 text-slate-800"
-            }`}
-          />
-        </div>
-
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-          {SPITI_LOCATIONS.map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              onClick={() => setLocation(loc)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                location === loc
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400 dark:bg-cyan-500/15 dark:text-cyan-300"
-                  : isDark
-                  ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                  : "border-slate-200 bg-white text-slate-600"
-              }`}
-            >
-              {loc}
-            </button>
-          ))}
-        </div>
-
-        <input
-          type="text"
-          placeholder="Optional note (e.g. skipped dinner, extra blanket)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          className={`w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
-            isDark
-              ? "border-slate-800 bg-slate-950/70 text-slate-200 placeholder:text-slate-500 focus:border-cyan-500"
-              : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
-          }`}
-        />
+        )}
       </div>
 
       {lockedNotice && (
-        <div className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${isDark ? "border-amber-500/40 bg-amber-500/15 text-amber-200" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+        <div className={`flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${isDark ? "border-amber-500/40 bg-amber-500/15 text-amber-200" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
           <CalendarClock className="h-4 w-4 shrink-0 text-amber-500" />
           <span>Entries can be logged from 5 Feb 2027 (Admin: Gaurav)</span>
         </div>
@@ -622,7 +640,7 @@ export function AddExpenseTab({
       <button
         type="submit"
         disabled={canEdit ? !isValid || saving : false}
-        className={`w-full rounded-2xl py-3.5 text-sm font-bold transition active:scale-[0.99] ${
+        className={`w-full rounded-2xl py-3 text-sm font-bold transition active:scale-[0.99] ${
           !canEdit
             ? isDark
               ? "border border-slate-700 bg-slate-800/80 text-slate-400"
