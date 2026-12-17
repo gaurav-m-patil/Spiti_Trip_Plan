@@ -315,7 +315,7 @@ export function AddExpenseTab({
             </span>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {members.map((m) => {
             const active = paidBy === m.id;
             return (
@@ -325,7 +325,9 @@ export function AddExpenseTab({
                 onClick={() => setPaidBy(m.id)}
                 className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition active:scale-95 ${
                   active
-                    ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+                    ? isDark
+                      ? "border-cyan-400 bg-cyan-500/20 text-white"
+                      : "border-cyan-500 bg-cyan-50 text-cyan-950"
                     : isDark
                     ? "border-slate-800 bg-slate-950/50 text-slate-300"
                     : "border-slate-200 bg-slate-50 text-slate-700"

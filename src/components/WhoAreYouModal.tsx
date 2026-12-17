@@ -197,7 +197,7 @@ export function WhoAreYouModal({
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-bold">{m.name}</div>
-                        <div className={`flex items-center gap-1 text-[10px] ${firstTime ? "text-amber-400" : "text-emerald-400"}`}>
+                        <div className={`flex items-center gap-1 whitespace-nowrap text-[10px] ${firstTime ? "text-amber-400" : "text-emerald-400"}`}>
                           {firstTime ? (
                             <>
                               <KeyRound className="h-2.5 w-2.5" /> 1st Login

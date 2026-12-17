@@ -417,7 +417,7 @@ export function SettingsDrawer({
                 <Users className="h-3 w-3" /> Group Roster ({members.length})
               </div>
               {members.map((m, idx) => (
-                <div key={m.id} className="flex items-center gap-2">
+                <div key={m.id} className="flex flex-wrap items-center gap-1.5">
                   <input
                     type="text"
                     value={m.name}
@@ -426,7 +426,7 @@ export function SettingsDrawer({
                         prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
                       )
                     }
-                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${
+                    className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${
                       isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
                     }`}
                   />
@@ -439,7 +439,7 @@ export function SettingsDrawer({
                         prev.map((item, i) => (i === idx ? { ...item, initials: e.target.value } : item))
                       )
                     }
-                    className={`w-12 rounded-lg border px-2 py-1.5 text-center text-xs font-bold uppercase outline-none ${
+                    className={`w-10 shrink-0 rounded-lg border px-1.5 py-1.5 text-center text-xs font-bold uppercase outline-none ${
                       isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
                     }`}
                   />
@@ -448,7 +448,7 @@ export function SettingsDrawer({
                       type="button"
                       onClick={() => onResetMemberPin(m.id)}
                       title={`Reset ${m.name}'s PIN to 1234`}
-                      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
+                      className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
                     >
                       Reset PIN
                     </button>
@@ -458,7 +458,7 @@ export function SettingsDrawer({
                       type="button"
                       onClick={() => handleRemoveMember(m.id)}
                       aria-label="Remove traveler"
-                      className="rounded-lg p-1.5 text-slate-500 hover:text-rose-400"
+                      className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
