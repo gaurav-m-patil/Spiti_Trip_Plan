@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet } from "lucide-react";
-import { canMemberLogExpenses, EXPENSE_UNLOCK_DATE, getLocalDateStr, isAdminMember } from "./lib/access";
+import { canMemberLogExpenses, canModifyExpense, EXPENSE_UNLOCK_DATE, getLocalDateStr, isAdminMember } from "./lib/access";
 import { AddExpenseTab } from "./components/AddExpenseTab";
 import { BalancesTab } from "./components/BalancesTab";
 import { Header } from "./components/Header";
@@ -145,6 +145,17 @@ export function App() {
     data: Omit<ExpenseDoc, "id" | "docType" | "createdAt" | "updatedAt">,
     editId?: string
   ) {
+    if (!canLog) {
+      showToast("Expense logging unlocks 5 Feb 2027");
+      return;
+    }
+    if (editId) {
+      const existing = store.expenses.find((e) => e.id === editId);
+      if (existing && !canModifyExpense(existing, activeMember)) {
+        showToast("Only the creator can edit this expense");
+        return;
+      }
+    }
     const now = new Date().toISOString();
     const doc: ExpenseDoc = {
       ...data,
@@ -160,6 +171,10 @@ export function App() {
   }
 
   async function handleDeleteExpense(exp: ExpenseDoc) {
+    if (!canModifyExpense(exp, activeMember)) {
+      showToast("Only the creator can delete this expense");
+      return;
+    }
     await removeExpense(exp.id);
     setUndoExpense(exp);
     setTimeout(() => {
@@ -337,10 +352,15 @@ export function App() {
         {activeTab === "ledger" && (
           <LedgerTab
             members={members}
+            currentUser={activeMember}
             expenses={store.expenses}
             canEdit={canLog}
             isDark={isDark}
             onEdit={(exp) => {
+              if (!canModifyExpense(exp, activeMember)) {
+                showToast("Only the creator can edit this expense");
+                return;
+              }
               setEditingExpense(exp);
               setActiveTab("add");
             }}

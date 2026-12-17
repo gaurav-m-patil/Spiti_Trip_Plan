@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CloudOff, Edit3, Filter, MapPin, Search, Trash2, X } from "lucide-react";
+import { canModifyExpense } from "../lib/access";
 import { CATEGORIES, CATEGORY_MAP, SPITI_LOCATIONS } from "../lib/constants";
 import { formatINR } from "../lib/currency";
 import type { ExpenseCategory, ExpenseDoc, Member, PaymentMode, SpitiLocation, SplitMode } from "../types/trip";
@@ -7,6 +8,7 @@ import { CategoryIcon } from "./CategoryIcon";
 
 interface LedgerTabProps {
   members: Member[];
+  currentUser: Member;
   expenses: ExpenseDoc[];
   canEdit: boolean;
   isDark: boolean;
@@ -16,6 +18,7 @@ interface LedgerTabProps {
 
 export function LedgerTab({
   members,
+  currentUser,
   expenses,
   canEdit,
   isDark,
@@ -271,7 +274,7 @@ export function LedgerTab({
                         <div className="text-base font-extrabold tabular-nums">
                           {formatINR(exp.amountPaise)}
                         </div>
-                        {canEdit && (
+                        {canEdit && canModifyExpense(exp, currentUser) && (
                           <div className="mt-1 flex items-center justify-end gap-2">
                             <button
                               type="button"

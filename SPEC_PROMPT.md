@@ -88,3 +88,9 @@
 - **Server-Read-Modify-Write Merge:**
   - `updateMemberInMeta(memberId, patch)` and `updatePackageTiersInMeta(packageTiers)` update `localStorage` immediately (local-first), then fetch the latest `trip_meta` from Firestore (`getDocFromServer`), apply **only** the targeted member's patch or `packageTiers` on top of the server's `members`, and write back — guaranteeing another device's `pinHash` or `mustChangePin` is never overwritten.
 - **Verification Gate:** Must be verified in a clean Incognito-like session (empty storage) confirming `Gaurav` shows `PIN Active` and unlocks with `5588` without triggering `1st Login` or `Change Your Demo PIN`.
+
+## 11. Per-Expense Ownership Lock (Local-First)
+- **Strict Creator/Owner Edit & Delete:**
+  - Only the individual who logged an expense (`expense.loggedBy === currentUser.id`, or `expense.paidBy === currentUser.id` for personal expenses) can **edit** or **delete** that expense.
+  - Other travelers can **view** all group expenses in Ledger, Balances, and Insights, but Edit/Delete controls are hidden on entries they do not own, and mutation handlers reject unauthorized edits/deletes.
+  - Combined with the pre-trip gate (`EXPENSE_UNLOCK_DATE = "2027-02-05"`), non-admin travelers cannot log or modify any expenses before `2027-02-05`, and from `2027-02-05` onward each traveler can only edit/delete their own expenses.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMemberLogExpenses, isAdminMember } from "../access";
+import { canMemberLogExpenses, canModifyExpense, isAdminMember } from "../access";
 import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../pin";
 import {
   computeEqualSplits,
@@ -315,5 +315,29 @@ describe("Group balances, personal expenses & debt simplification", () => {
     // On & after 5 Feb 2027: everyone can log
     expect(canMemberLogExpenses(member, "2027-02-05")).toBe(true);
     expect(canMemberLogExpenses(member, "2027-02-06")).toBe(true);
+  });
+
+  it("allows only the expense creator/owner to edit or delete their expense", () => {
+    const gaurav: Member = { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", role: "organizer" };
+    const anjali: Member = { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member" };
+    const minal: Member = { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", role: "member" };
+
+    const anjaliExpense = makeExpense({
+      id: "exp_anjali",
+      amountPaise: toPaise(600),
+      paidBy: "m2",
+      loggedBy: "m2",
+      splitMode: "personal",
+      splits: { m2: toPaise(600) }
+    });
+
+    // Before 5 Feb 2027: Anjali cannot edit yet, and Gaurav cannot edit Anjali's expense either
+    expect(canModifyExpense(anjaliExpense, anjali, "2027-02-04")).toBe(false);
+    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-04")).toBe(false);
+
+    // On/after 5 Feb 2027: only Anjali can edit/delete her expense; Gaurav and Minal cannot
+    expect(canModifyExpense(anjaliExpense, anjali, "2027-02-06")).toBe(true);
+    expect(canModifyExpense(anjaliExpense, gaurav, "2027-02-06")).toBe(false);
+    expect(canModifyExpense(anjaliExpense, minal, "2027-02-06")).toBe(false);
   });
 });

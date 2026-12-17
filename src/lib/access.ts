@@ -1,4 +1,4 @@
-import type { Member } from "../types/trip";
+import type { ExpenseDoc, Member } from "../types/trip";
 
 export const EXPENSE_UNLOCK_DATE = "2027-02-05";
 
@@ -19,4 +19,20 @@ export function canMemberLogExpenses(
 ): boolean {
   if (isAdminMember(member)) return true;
   return currentDateStr >= EXPENSE_UNLOCK_DATE;
+}
+
+/**
+ * Only the individual who owns/logged an expense can edit or delete it
+ * (and non-admins must also be on/after EXPENSE_UNLOCK_DATE).
+ */
+export function canModifyExpense(
+  expense: Pick<ExpenseDoc, "loggedBy" | "paidBy" | "splitMode">,
+  member: Member,
+  currentDateStr: string = getLocalDateStr()
+): boolean {
+  if (!canMemberLogExpenses(member, currentDateStr)) return false;
+  if (expense.loggedBy) {
+    return expense.loggedBy === member.id;
+  }
+  return expense.paidBy === member.id;
 }
