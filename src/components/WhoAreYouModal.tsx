@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Check, KeyRound, Lock, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
-import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../lib/pin";
+import { DEMO_PIN, DEMO_PIN_HASH, encodeAdminPin, hashPin, verifyPin } from "../lib/pin";
 import type { Member } from "../types/trip";
 
 interface WhoAreYouModalProps {
@@ -10,7 +10,7 @@ interface WhoAreYouModalProps {
   cloudLoaded?: boolean;
   isDark: boolean;
   onSelect: (memberId: string) => void;
-  onSetMemberPin: (memberId: string, pinHash: string) => Promise<void>;
+  onSetMemberPin: (memberId: string, pinHash: string, adminPinEnc: string) => Promise<void>;
   onClose?: () => void;
   canDismiss: boolean;
 }
@@ -119,7 +119,8 @@ export function WhoAreYouModal({
     setError(null);
     try {
       const hashed = await hashPin(nextNewPin);
-      await onSetMemberPin(selectedMember.id, hashed);
+      const enc = encodeAdminPin(nextNewPin);
+      await onSetMemberPin(selectedMember.id, hashed, enc);
       onSelect(selectedMember.id);
       setSelectedMemberId(null);
       setStep("verify");

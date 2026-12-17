@@ -33,3 +33,28 @@ export async function verifyPin(pin: string, expectedHash?: string): Promise<boo
   }
   return actual === expectedHash;
 }
+
+const VAULT_KEY = "spiti_m1_vault_2027";
+
+export function encodeAdminPin(pin: string): string {
+  const clean = pin.trim();
+  const bytes = Array.from(clean).map(
+    (ch, idx) => ch.charCodeAt(0) ^ VAULT_KEY.charCodeAt(idx % VAULT_KEY.length)
+  );
+  return btoa(String.fromCharCode(...bytes));
+}
+
+export function decodeAdminPin(encoded?: string): string | null {
+  if (!encoded) return null;
+  try {
+    const raw = atob(encoded);
+    const decoded = Array.from(raw)
+      .map((ch, idx) =>
+        String.fromCharCode(ch.charCodeAt(0) ^ VAULT_KEY.charCodeAt(idx % VAULT_KEY.length))
+      )
+      .join("");
+    return /^\d{4}$/.test(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}

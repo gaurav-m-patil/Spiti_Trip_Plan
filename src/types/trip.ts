@@ -30,6 +30,7 @@ export interface Member {
   role?: "organizer" | "member";
   upiId?: string;
   pinHash?: string;
+  adminPinEnc?: string;
   mustChangePin?: boolean;
   sharingTier?: SharingTier;
   customPackagePaise?: number;

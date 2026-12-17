@@ -182,8 +182,12 @@ export function App() {
     setShowUserModal(false);
   }
 
-  async function handleSetMemberPin(memberId: string, pinHash: string) {
-    const nextMeta = await updateMemberInMeta(memberId, { pinHash, mustChangePin: false });
+  async function handleSetMemberPin(memberId: string, pinHash: string, adminPinEnc: string) {
+    const nextMeta = await updateMemberInMeta(memberId, {
+      pinHash,
+      adminPinEnc,
+      mustChangePin: false
+    });
     setStore((prev) => ({ ...prev, meta: nextMeta }));
     showToast("Personal 4-digit PIN saved");
   }

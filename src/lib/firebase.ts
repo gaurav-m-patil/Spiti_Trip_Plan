@@ -396,6 +396,7 @@ export async function updateMemberInMeta(
 export async function resetMemberPin(memberId: string): Promise<TripMetaDoc> {
   return updateMemberInMeta(memberId, {
     pinHash: DEMO_PIN_HASH,
+    adminPinEnc: "",
     mustChangePin: true
   });
 }

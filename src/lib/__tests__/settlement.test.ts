@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canMemberLogExpenses, canModifyExpense, isAdminMember } from "../access";
-import { DEMO_PIN, DEMO_PIN_HASH, hashPin, verifyPin } from "../pin";
+import { decodeAdminPin, DEMO_PIN, DEMO_PIN_HASH, encodeAdminPin, hashPin, verifyPin } from "../pin";
 import {
   computeEqualSplits,
   computeMemberBalances,
@@ -300,6 +300,9 @@ describe("Group balances, personal expenses & debt simplification", () => {
     const personalHash = await hashPin("4829");
     expect(await verifyPin("4829", personalHash)).toBe(true);
     expect(await verifyPin(DEMO_PIN, personalHash)).toBe(false);
+    const enc = encodeAdminPin("4829");
+    expect(enc).not.toBe("4829");
+    expect(decodeAdminPin(enc)).toBe("4829");
   });
 
   it("enforces admin-only expense logging before 2027-02-05 and unlocks for all on 2027-02-05", () => {

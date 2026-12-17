@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   Database,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Plus,
@@ -16,7 +18,7 @@ import {
 } from "lucide-react";
 import { DEFAULT_MEMBERS, DEFAULT_PACKAGE_TIERS, MEMBER_COLOR_PALETTE } from "../lib/constants";
 import { formatINR, toPaise } from "../lib/currency";
-import { DEMO_PIN, DEMO_PIN_HASH, hashPin } from "../lib/pin";
+import { decodeAdminPin, DEMO_PIN, DEMO_PIN_HASH, encodeAdminPin, hashPin } from "../lib/pin";
 import type { KittyContributionDoc, Member, TripMetaDoc } from "../types/trip";
 
 interface SettingsDrawerProps {
@@ -67,6 +69,7 @@ export function SettingsDrawer({
   // Organizer-only state
   const [members, setMembers] = useState<Member[]>(meta.members);
   const [budgetInput, setBudgetInput] = useState(String(meta.budgetPaise / 100));
+  const [revealedPins, setRevealedPins] = useState<Record<string, boolean>>({});
 
   // Common Kitty
   const [kittyMemberId, setKittyMemberId] = useState(currentUser.id);
@@ -92,6 +95,7 @@ export function SettingsDrawer({
     setPinError(null);
 
     let updatedPinHash = currentUser.pinHash;
+    let updatedAdminPinEnc = currentUser.adminPinEnc;
     let updatedMustChange = currentUser.mustChangePin;
 
     if (newPin.length > 0 || confirmPin.length > 0) {
@@ -108,6 +112,7 @@ export function SettingsDrawer({
         return;
       }
       updatedPinHash = await hashPin(newPin);
+      updatedAdminPinEnc = encodeAdminPin(newPin);
       updatedMustChange = false;
     }
 
@@ -121,6 +126,7 @@ export function SettingsDrawer({
               initials: (myInitials.trim() || myName.slice(0, 2)).toUpperCase().slice(0, 2),
               upiId: myUpiId.trim(),
               pinHash: updatedPinHash,
+              ...(updatedAdminPinEnc ? { adminPinEnc: updatedAdminPinEnc } : {}),
               mustChangePin: updatedMustChange
             }
           : m
@@ -443,16 +449,35 @@ export function SettingsDrawer({
                       isDark ? "border-white/10 bg-slate-950" : "border-slate-200 bg-white"
                     }`}
                   />
-                  {m.id !== currentUser.id && (
-                    <button
-                      type="button"
-                      onClick={() => onResetMemberPin(m.id)}
-                      title={`Reset ${m.name}'s PIN to 1234`}
-                      className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
-                    >
-                      Reset PIN
-                    </button>
-                  )}
+                  {m.id !== currentUser.id && (() => {
+                    const savedPin = m.mustChangePin ? DEMO_PIN : decodeAdminPin(m.adminPinEnc);
+                    const isShown = Boolean(revealedPins[m.id]);
+                    return (
+                      <>
+                        {savedPin && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedPins((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
+                            }
+                            title={`Reveal ${m.name}'s PIN`}
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[10px] font-bold tabular-nums text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                          >
+                            {isShown ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                            {isShown ? savedPin : "••••"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onResetMemberPin(m.id)}
+                          title={`Reset ${m.name}'s PIN to 1234`}
+                          className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
+                        >
+                          Reset PIN
+                        </button>
+                      </>
+                    );
+                  })()}
                   {members.length > 2 && m.id !== currentUser.id && (
                     <button
                       type="button"
