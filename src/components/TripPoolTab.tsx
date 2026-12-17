@@ -57,14 +57,8 @@ export function TripPoolTab({
     threeSharingPaise: meta.packageTiers?.threeSharingPaise ?? DEFAULT_PACKAGE_TIERS.threeSharingPaise,
     gstPercent: meta.packageTiers?.gstPercent ?? DEFAULT_PACKAGE_TIERS.gstPercent,
     groupGoingTicketPaise: meta.packageTiers?.groupGoingTicketPaise ?? DEFAULT_PACKAGE_TIERS.groupGoingTicketPaise ?? 0,
-    groupReturnTicketPaise: meta.packageTiers?.groupReturnTicketPaise ?? DEFAULT_PACKAGE_TIERS.groupReturnTicketPaise ?? 0,
-    commonTicketMemberIds: meta.packageTiers?.commonTicketMemberIds
+    groupReturnTicketPaise: meta.packageTiers?.groupReturnTicketPaise ?? DEFAULT_PACKAGE_TIERS.groupReturnTicketPaise ?? 0
   };
-
-  const commonTicketCount =
-    Array.isArray(packageTiers.commonTicketMemberIds) && packageTiers.commonTicketMemberIds.length > 0
-      ? packageTiers.commonTicketMemberIds.filter((id) => meta.members.some((m) => m.id === id)).length
-      : meta.members.length;
 
   const summary = useMemo(
     () => computeTripCollections(meta.members, packageTiers, collections),
@@ -83,9 +77,6 @@ export function TripPoolTab({
   const [groupReturnInput, setGroupReturnInput] = useState(
     String((packageTiers.groupReturnTicketPaise ?? 0) / 100)
   );
-  const [commonTicketIds, setCommonTicketIds] = useState<string[]>(
-    packageTiers.commonTicketMemberIds ?? meta.members.map((m) => m.id)
-  );
 
   const [editingTiers, setEditingTiers] = useState(false);
   const [twoSharingInput, setTwoSharingInput] = useState(String(packageTiers.twoSharingPaise / 100));
@@ -95,8 +86,6 @@ export function TripPoolTab({
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [memberTier, setMemberTier] = useState<SharingTier>("3-sharing");
   const [memberCustomPkg, setMemberCustomPkg] = useState("");
-  const [memberGoingTicket, setMemberGoingTicket] = useState("");
-  const [memberReturnTicket, setMemberReturnTicket] = useState("");
 
   const [payModalMemberId, setPayModalMemberId] = useState<string | null>(null);
   const [payAmountInput, setPayAmountInput] = useState("");
@@ -122,8 +111,7 @@ export function TripPoolTab({
       packageTiers: {
         ...packageTiers,
         groupGoingTicketPaise: Math.max(0, toPaise(parseFloat(groupGoingInput) || 0)),
-        groupReturnTicketPaise: Math.max(0, toPaise(parseFloat(groupReturnInput) || 0)),
-        commonTicketMemberIds: commonTicketIds.length > 0 ? commonTicketIds : meta.members.map((m) => m.id)
+        groupReturnTicketPaise: Math.max(0, toPaise(parseFloat(groupReturnInput) || 0))
       }
     });
     setEditingGroupTickets(false);
@@ -147,8 +135,6 @@ export function TripPoolTab({
     setEditingMember(m);
     setMemberTier(m.sharingTier ?? "3-sharing");
     setMemberCustomPkg(String((m.customPackagePaise ?? 0) / 100));
-    setMemberGoingTicket(String((m.goingTicketPaise ?? 0) / 100));
-    setMemberReturnTicket(String((m.returnTicketPaise ?? 0) / 100));
   }
 
   async function saveMemberConfig(e: React.FormEvent) {
@@ -160,9 +146,7 @@ export function TripPoolTab({
             ...m,
             sharingTier: memberTier,
             customPackagePaise:
-              memberTier === "custom" ? Math.max(0, toPaise(parseFloat(memberCustomPkg) || 0)) : m.customPackagePaise,
-            goingTicketPaise: Math.max(0, toPaise(parseFloat(memberGoingTicket) || 0)),
-            returnTicketPaise: Math.max(0, toPaise(parseFloat(memberReturnTicket) || 0))
+              memberTier === "custom" ? Math.max(0, toPaise(parseFloat(memberCustomPkg) || 0)) : m.customPackagePaise
           }
         : m
     );
@@ -221,9 +205,7 @@ export function TripPoolTab({
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const groupTicketTotalPaise =
-    (packageTiers.groupGoingTicketPaise ?? 0) + (packageTiers.groupReturnTicketPaise ?? 0);
-  const perPersonTicketPaise = Math.round(groupTicketTotalPaise / Math.max(1, commonTicketCount));
+  const perPersonTicketPaise = Math.round(summary.totalTicketsPaise / Math.max(1, meta.members.length));
 
   return (
     <div className="space-y-3.5 pb-4">
@@ -379,7 +361,7 @@ export function TripPoolTab({
         <div className={`rounded-2xl border p-3.5 ${glassCard}`}>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-bold">
-              <Ticket className="h-4 w-4 text-amber-400" /> Common Tickets (÷ {commonTicketCount})
+              <Ticket className="h-4 w-4 text-amber-400" /> Common Tickets (÷ {meta.members.length})
             </span>
             {canEdit && (
               <button
@@ -387,11 +369,6 @@ export function TripPoolTab({
                 onClick={() => {
                   setGroupGoingInput(String((packageTiers.groupGoingTicketPaise ?? 0) / 100));
                   setGroupReturnInput(String((packageTiers.groupReturnTicketPaise ?? 0) / 100));
-                  setCommonTicketIds(
-                    packageTiers.commonTicketMemberIds && packageTiers.commonTicketMemberIds.length > 0
-                      ? packageTiers.commonTicketMemberIds
-                      : meta.members.map((m) => m.id)
-                  );
                   setEditingGroupTickets((v) => !v);
                 }}
                 className="text-xs font-semibold text-cyan-400 hover:underline"
@@ -448,36 +425,11 @@ export function TripPoolTab({
                   }`}
                 />
               </div>
-              <div className="col-span-2 flex flex-wrap gap-1 pt-1">
-                {meta.members.map((m) => {
-                  const inc = commonTicketIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        setCommonTicketIds((prev) =>
-                          prev.includes(m.id)
-                            ? prev.filter((x) => x !== m.id)
-                            : [...prev, m.id]
-                        )
-                      }
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        inc
-                          ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          : "border-slate-300 dark:border-white/10 opacity-45"
-                      }`}
-                    >
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
               <button
                 type="submit"
                 className="col-span-2 mt-1 rounded-lg bg-amber-400 py-1.5 text-xs font-bold text-slate-950"
               >
-                Split Across {commonTicketIds.length || meta.members.length}
+                Split Across {meta.members.length}
               </button>
             </form>
           )}
@@ -566,7 +518,7 @@ export function TripPoolTab({
                         isDark ? "border-white/10 bg-white/5 text-slate-300" : "border-slate-200 bg-slate-100 text-slate-700"
                       }`}
                     >
-                      <Edit3 className="h-3 w-3" /> Tier/Tkt
+                      <Edit3 className="h-3 w-3" /> Tier
                     </button>
                     <button
                       type="button"
@@ -642,7 +594,7 @@ export function TripPoolTab({
             }`}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-bold">{editingMember.name} • Tier &amp; Extra Ticket</h3>
+              <h3 className="text-base font-bold">{editingMember.name} • Room Sharing</h3>
               <button type="button" onClick={() => setEditingMember(null)} className="text-slate-400">
                 <X className="h-4 w-4" />
               </button>
@@ -682,38 +634,11 @@ export function TripPoolTab({
               </div>
             )}
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold uppercase text-slate-400">Individual Going (₹)</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={memberGoingTicket}
-                  onChange={(e) => setMemberGoingTicket(e.target.value)}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums outline-none ${
-                    isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-slate-50"
-                  }`}
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase text-slate-400">Individual Return (₹)</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={memberReturnTicket}
-                  onChange={(e) => setMemberReturnTicket(e.target.value)}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums outline-none ${
-                    isDark ? "border-white/10 bg-slate-900" : "border-slate-200 bg-slate-50"
-                  }`}
-                />
-              </div>
-            </div>
-
             <button
               type="submit"
               className="mt-4 w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-bold text-slate-950"
             >
-              Save Tier &amp; Tickets
+              Save Sharing Tier
             </button>
           </form>
         </div>
