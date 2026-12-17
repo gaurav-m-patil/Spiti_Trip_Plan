@@ -28,7 +28,8 @@ export const DEFAULT_MEMBERS: Member[] = [
   { id: "m2", name: "Anjali", initials: "AV", color: "#fb7185", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
   { id: "m3", name: "Minal", initials: "MV", color: "#f59e0b", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
   { id: "m4", name: "Namrata", initials: "NV", color: "#a78bfa", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
-  { id: "m5", name: "Ashutosh", initials: "AS", color: "#10b981", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
+  { id: "m5", name: "Ashutosh", initials: "AS", color: "#10b981", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "2-sharing", goingTicketPaise: 0, returnTicketPaise: 0 },
+  { id: "m6", name: "Abhishek", initials: "AB", color: "#38bdf8", role: "member", upiId: "", pinHash: DEMO_PIN_HASH, mustChangePin: true, sharingTier: "3-sharing", goingTicketPaise: 0, returnTicketPaise: 0 }
 ];
 
 export const SPITI_LOCATIONS: SpitiLocation[] = [

@@ -285,8 +285,12 @@ export function computeTripCollections(
 
   const gstRate = (packageTiers.gstPercent ?? 5) / 100;
   const memberIds = members.map((m) => m.id);
-  const groupGoingSplits = computeEqualSplits(packageTiers.groupGoingTicketPaise ?? 0, memberIds);
-  const groupReturnSplits = computeEqualSplits(packageTiers.groupReturnTicketPaise ?? 0, memberIds);
+  const commonTicketIds =
+    Array.isArray(packageTiers.commonTicketMemberIds) && packageTiers.commonTicketMemberIds.length > 0
+      ? packageTiers.commonTicketMemberIds.filter((id) => memberIds.includes(id))
+      : memberIds;
+  const groupGoingSplits = computeEqualSplits(packageTiers.groupGoingTicketPaise ?? 0, commonTicketIds);
+  const groupReturnSplits = computeEqualSplits(packageTiers.groupReturnTicketPaise ?? 0, commonTicketIds);
 
   let twoSharingCount = 0;
   let threeSharingCount = 0;

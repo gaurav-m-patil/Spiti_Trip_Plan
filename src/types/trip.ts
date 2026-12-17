@@ -42,8 +42,9 @@ export interface PackageTiersConfig {
   twoSharingPaise: number;
   threeSharingPaise: number;
   gstPercent: number; // e.g. 5 for 5% GST (applied to package only, not tickets)
-  groupGoingTicketPaise?: number; // Common going ticket total split equally across all members
+  groupGoingTicketPaise?: number; // Common going ticket total split equally
   groupReturnTicketPaise?: number; // Common return ticket total (0 until booked) split equally
+  commonTicketMemberIds?: string[]; // Optional subset for common tickets (defaults to all members)
 }
 
 export interface TripMetaDoc {
