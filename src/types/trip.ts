@@ -151,4 +151,4 @@ export interface SimplifiedTransfer {
 }
 
 export type SyncStatus = "online-synced" | "offline-saved" | "syncing" | "local-only";
-export type ActiveTab = "add" | "balances" | "pool" | "ledger" | "insights";
+export type ActiveTab = "add" | "pool" | "balances" | "activity" | "tripkit";

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { BarChart3, Download, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet, X } from "lucide-react";
+import { Backpack, Download, Megaphone, PlusCircle, Receipt, RotateCcw, Scale, Wallet, X } from "lucide-react";
 import { canMemberLogExpenses, canModifyExpense, EXPENSE_UNLOCK_DATE, getLocalDateStr, isAdminMember } from "./lib/access";
 import { AddExpenseTab } from "./components/AddExpenseTab";
 import { Header } from "./components/Header";
@@ -31,11 +31,11 @@ const BalancesTab = lazy(() =>
 const TripPoolTab = lazy(() =>
   import("./components/TripPoolTab").then((m) => ({ default: m.TripPoolTab }))
 );
-const LedgerTab = lazy(() =>
-  import("./components/LedgerTab").then((m) => ({ default: m.LedgerTab }))
+const ActivityTab = lazy(() =>
+  import("./components/ActivityTab").then((m) => ({ default: m.ActivityTab }))
 );
-const InsightsTab = lazy(() =>
-  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }))
+const TripKitTab = lazy(() =>
+  import("./components/TripKitTab").then((m) => ({ default: m.TripKitTab }))
 );
 const SettingsDrawer = lazy(() =>
   import("./components/SettingsDrawer").then((m) => ({ default: m.SettingsDrawer }))
@@ -218,7 +218,7 @@ export function App() {
     await upsertExpense(doc);
     setEditingExpense(null);
     showToast(editId ? "Expense updated" : `Saved ${formatINR(doc.amountPaise)}`);
-    if (editId) setActiveTab("ledger");
+    if (editId) setActiveTab("activity");
   }
 
   async function handleDeleteExpense(exp: ExpenseDoc) {
@@ -325,10 +325,10 @@ export function App() {
 
   const navItems: Array<{ id: ActiveTab; label: string; Icon: typeof PlusCircle }> = [
     { id: "add", label: "Add", Icon: PlusCircle },
-    { id: "balances", label: "Balances", Icon: Scale },
     { id: "pool", label: "Pool", Icon: Wallet },
-    { id: "ledger", label: "Ledger", Icon: Receipt },
-    { id: "insights", label: "Insights", Icon: BarChart3 }
+    { id: "balances", label: "Balances", Icon: Scale },
+    { id: "activity", label: "Activity", Icon: Receipt },
+    { id: "tripkit", label: "Trip Kit", Icon: Backpack }
   ];
 
   return (
@@ -450,14 +450,18 @@ export function App() {
           />
         )}
 
-        {activeTab === "ledger" && (
-          <LedgerTab
+        {activeTab === "activity" && (
+          <ActivityTab
             members={members}
             currentUser={activeMember}
             expenses={store.expenses}
+            balances={balanceSummary.balances}
+            totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
+            poolTotalPaise={poolSummary.totalExpectedPaise}
+            budgetPaise={store.meta.budgetPaise}
             canEdit={canLog}
             isDark={isDark}
-            onEdit={(exp) => {
+            onEditExpense={(exp) => {
               if (!canModifyExpense(exp, activeMember)) {
                 showToast("Only the creator can edit this expense");
                 return;
@@ -465,18 +469,14 @@ export function App() {
               setEditingExpense(exp);
               setActiveTab("add");
             }}
-            onDelete={handleDeleteExpense}
+            onDeleteExpense={handleDeleteExpense}
           />
         )}
 
-        {activeTab === "insights" && (
-          <InsightsTab
-            members={members}
-            expenses={store.expenses}
-            balances={balanceSummary.balances}
-            totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
-            poolTotalPaise={poolSummary.totalExpectedPaise}
-            budgetPaise={store.meta.budgetPaise}
+        {activeTab === "tripkit" && (
+          <TripKitTab
+            currentUserId={activeMember.id}
+            currentUserName={activeMember.name}
             isDark={isDark}
           />
         )}
