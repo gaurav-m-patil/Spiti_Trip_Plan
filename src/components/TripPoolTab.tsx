@@ -573,7 +573,7 @@ export function TripPoolTab({
                   </p>
                 </div>
               </div>
-              <button type="button" onClick={() => setActiveMemberId(null)} className="text-slate-400">
+              <button type="button" aria-label="Close member sheet" onClick={() => setActiveMemberId(null)} className="text-slate-400">
                 <X className="h-4 w-4" />
               </button>
             </div>

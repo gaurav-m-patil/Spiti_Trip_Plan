@@ -27,20 +27,21 @@ export function Header({
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const start = new Date(2027, 1, 6); // 06 Feb 2027
     const diffDays = Math.round((start.getTime() - today.getTime()) / 86400000);
-    if (diffDays > 0) return `${diffDays}d to Spiti`;
+    if (diffDays > 0) return { short: `${diffDays}d`, full: `${diffDays}d to Spiti` };
     const tripDay = Math.abs(diffDays);
     if (tripDay <= 8) {
       const stops = ["Delhi", "Rampur", "Tabo", "Kaza", "Kaza", "Kaza", "Kalpa", "Shimla", "Delhi"];
-      return `Day 0${tripDay} • ${stops[tripDay]}`;
+      return { short: `D${tripDay}`, full: `Day 0${tripDay} • ${stops[tripDay]}` };
     }
-    return "Trip Complete";
+    return { short: "Done", full: "Trip Complete" };
   })();
   const statusConfig: Record<
     SyncStatus,
-    { label: string; dotClass: string; pillClass: string; Icon: typeof Wifi }
+    { label: string; shortLabel: string; dotClass: string; pillClass: string; Icon: typeof Wifi }
   > = {
     "online-synced": {
       label: "Online • Synced",
+      shortLabel: "Synced",
       dotClass: "bg-emerald-400",
       pillClass: isDark
         ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
@@ -49,6 +50,7 @@ export function Header({
     },
     "offline-saved": {
       label: pendingCount > 0 ? `Offline • ${pendingCount} Saved` : "Offline • Saved Locally",
+      shortLabel: pendingCount > 0 ? `Offline (${pendingCount})` : "Offline",
       dotClass: "bg-amber-400",
       pillClass: isDark
         ? "bg-amber-500/10 text-amber-300 border-amber-500/25"
@@ -57,6 +59,7 @@ export function Header({
     },
     syncing: {
       label: pendingCount > 0 ? `Syncing (${pendingCount})...` : "Syncing...",
+      shortLabel: "Syncing",
       dotClass: "bg-cyan-400 animate-pulse",
       pillClass: isDark
         ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/25"
@@ -65,6 +68,7 @@ export function Header({
     },
     "local-only": {
       label: "Local • Offline Mode",
+      shortLabel: "Local",
       dotClass: "bg-slate-400",
       pillClass: isDark
         ? "bg-slate-800 text-slate-300 border-slate-700"
@@ -95,17 +99,18 @@ export function Header({
           >
             <Mountain className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold tracking-tight sm:text-base">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <h1 className="truncate text-xs font-bold tracking-tight sm:text-base">
               {tripName}
             </h1>
-            <div className="mt-0.5 flex items-center gap-1.5">
+            <div className="mt-0.5 flex items-center gap-1 overflow-hidden">
               <div
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${st.pillClass}`}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${st.pillClass}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
-                <StatusIcon className="h-2.5 w-2.5" />
-                <span className="truncate">{st.label}</span>
+                <StatusIcon className="h-2.5 w-2.5 hidden sm:inline" />
+                <span className="sm:hidden">{st.shortLabel}</span>
+                <span className="hidden sm:inline">{st.label}</span>
               </div>
               <span
                 className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -114,7 +119,8 @@ export function Header({
                     : "border-teal-600/25 bg-teal-50 text-teal-800"
                 }`}
               >
-                {tripBadge}
+                <span className="sm:hidden">{tripBadge.short}</span>
+                <span className="hidden sm:inline">{tripBadge.full}</span>
               </span>
             </div>
           </div>
