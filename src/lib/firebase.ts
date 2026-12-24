@@ -427,6 +427,59 @@ export async function resetMemberPin(memberId: string): Promise<TripMetaDoc> {
   });
 }
 
+export async function updateSharedGearInMeta(
+  gearId: string,
+  memberId: string | null
+): Promise<TripMetaDoc> {
+  const applyPatch = (meta: TripMetaDoc): TripMetaDoc => {
+    const nextGear = { ...(meta.sharedGear ?? {}) };
+    if (memberId) {
+      nextGear[gearId] = memberId;
+    } else {
+      delete nextGear[gearId];
+    }
+    return {
+      ...meta,
+      sharedGear: nextGear,
+      updatedAt: new Date().toISOString()
+    };
+  };
+
+  const cached = loadLocalCache();
+  const localNext = applyPatch(cached.meta);
+  saveLocalCache({ ...cached, meta: localNext });
+  emitCurrentLocalState();
+
+  if (!db) return localNext;
+
+  const task = metaWriteQueue
+    .catch(() => {})
+    .then(async () => {
+      const latestLocal = loadLocalCache().meta;
+      let base = latestLocal;
+      if (db && (typeof navigator === "undefined" || navigator.onLine)) {
+        try {
+          const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
+          if (serverSnap.exists()) {
+            const srv = normalizeMeta(serverSnap.data());
+            if ((srv.updatedAt || "") > (latestLocal.updatedAt || "")) {
+              base = srv;
+            }
+          }
+        } catch {
+          // Offline: fall back to cached meta
+        }
+      }
+      const next = applyPatch(base);
+      saveLocalCache({ ...loadLocalCache(), meta: next });
+      await syncSet(META_DOC_ID, next as unknown as Record<string, unknown>, true);
+      return next;
+    });
+
+  metaWriteQueue = task;
+  return task;
+}
+
 export async function upsertExpense(expense: ExpenseDoc): Promise<void> {
   const payload: ExpenseDoc = {
     ...expense,

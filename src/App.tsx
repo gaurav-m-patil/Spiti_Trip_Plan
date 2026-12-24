@@ -19,10 +19,11 @@ import {
   saveTripMeta,
   subscribeTripStore,
   updateMemberInMeta,
+  updateSharedGearInMeta,
   upsertExpense,
   type TripStoreSnapshot
 } from "./lib/firebase";
-import { computeMemberBalances, computeTripCollections, simplifyDebts } from "./lib/settlement";
+import { allocateUnifiedSettlement, computeMemberBalances, computeTripCollections, simplifyDebts } from "./lib/settlement";
 import type { ActiveTab, ExpenseDoc, PaymentMode, TripCollectionDoc, TripMetaDoc } from "./types/trip";
 
 const BalancesTab = lazy(() =>
@@ -70,6 +71,8 @@ export function App() {
   const [showUserModal, setShowUserModal] = useState<boolean>(() => !localStorage.getItem(LS_USER_KEY));
   const [showSettings, setShowSettings] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseDoc | null>(null);
+  const [repeatingExpense, setRepeatingExpense] = useState<ExpenseDoc | null>(null);
+  const [ledgerPayerFilter, setLedgerPayerFilter] = useState<string>("all");
   const [undoExpense, setUndoExpense] = useState<ExpenseDoc | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -246,14 +249,58 @@ export function App() {
     toMemberId: string;
     amountPaise: number;
     paymentMode: PaymentMode;
+    includePoolDues?: boolean;
     note?: string;
   }) {
     const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+
+    if (params.includePoolDues) {
+      const { poolCollectionPaise, tripSettlementPaise } = allocateUnifiedSettlement({
+        fromMemberId: params.fromMemberId,
+        toMemberId: params.toMemberId,
+        amountPaise: params.amountPaise,
+        poolStatuses: poolSummary.statuses,
+        organizerId: "m1"
+      });
+      if (poolCollectionPaise > 0) {
+        await handleAddCollection({
+          memberId: params.fromMemberId,
+          amountPaise: poolCollectionPaise,
+          paymentMode: params.paymentMode,
+          note: "Settled via Unified Balances",
+          date: today
+        });
+      }
+      if (tripSettlementPaise > 0) {
+        await addSettlement({
+          id: makeDocId("stl"),
+          docType: "settlement",
+          fromMemberId: params.fromMemberId,
+          toMemberId: params.toMemberId,
+          amountPaise: tripSettlementPaise,
+          paymentMode: params.paymentMode,
+          loggedBy: activeMember.id,
+          note: params.note,
+          date: today,
+          createdAt: now,
+          updatedAt: now
+        });
+      }
+      showToast(`Settled ${formatINR(params.amountPaise)}`);
+      return;
+    }
+
     await addSettlement({
       id: makeDocId("stl"),
       docType: "settlement",
-      ...params,
-      date: now.slice(0, 10),
+      fromMemberId: params.fromMemberId,
+      toMemberId: params.toMemberId,
+      amountPaise: params.amountPaise,
+      paymentMode: params.paymentMode,
+      loggedBy: activeMember.id,
+      note: params.note,
+      date: today,
       createdAt: now,
       updatedAt: now
     });
@@ -412,16 +459,19 @@ export function App() {
             currentUserId={activeMember.id}
             kittyRemainingPaise={balanceSummary.kittyRemainingPaise}
             editingExpense={editingExpense}
+            repeatingExpense={repeatingExpense}
             canEdit={canLog}
             isDark={isDark}
             onSave={handleSaveExpense}
             onCancelEdit={() => setEditingExpense(null)}
+            onClearRepeat={() => setRepeatingExpense(null)}
           />
         )}
 
         {activeTab === "balances" && (
           <BalancesTab
             members={members}
+            currentUser={activeMember}
             balances={balanceSummary.balances}
             transfers={simplifiedTransfers}
             poolStatuses={poolSummary.statuses}
@@ -432,6 +482,10 @@ export function App() {
             kittyTotalInPaise={balanceSummary.kittyTotalInPaise}
             canEdit={canLog}
             isDark={isDark}
+            onInspectMember={(memberId) => {
+              setLedgerPayerFilter(memberId);
+              setActiveTab("activity");
+            }}
             onRecordSettlement={handleRecordSettlement}
             onDeleteSettlement={removeSettlement}
           />
@@ -459,6 +513,7 @@ export function App() {
             totalGroupSpendPaise={balanceSummary.totalGroupSpendPaise}
             poolTotalPaise={poolSummary.totalExpectedPaise}
             budgetPaise={store.meta.budgetPaise}
+            initialPayerFilter={ledgerPayerFilter}
             canEdit={canLog}
             isDark={isDark}
             onEditExpense={(exp) => {
@@ -469,14 +524,25 @@ export function App() {
               setEditingExpense(exp);
               setActiveTab("add");
             }}
+            onRepeatExpense={(exp) => {
+              setRepeatingExpense(exp);
+              setEditingExpense(null);
+              setActiveTab("add");
+            }}
             onDeleteExpense={handleDeleteExpense}
           />
         )}
 
         {activeTab === "tripkit" && (
           <TripKitTab
+            members={members}
             currentUserId={activeMember.id}
             currentUserName={activeMember.name}
+            sharedGear={store.meta.sharedGear}
+            onToggleSharedGear={async (gearId, memberId) => {
+              const nextMeta = await updateSharedGearInMeta(gearId, memberId);
+              setStore((prev) => ({ ...prev, meta: nextMeta }));
+            }}
             isDark={isDark}
           />
         )}

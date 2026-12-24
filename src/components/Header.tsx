@@ -22,6 +22,19 @@ export function Header({
   onOpenUserSwitcher,
   onOpenSettings
 }: HeaderProps) {
+  const tripBadge = (() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const start = new Date(2027, 1, 6); // 06 Feb 2027
+    const diffDays = Math.round((start.getTime() - today.getTime()) / 86400000);
+    if (diffDays > 0) return `${diffDays}d to Spiti`;
+    const tripDay = Math.abs(diffDays);
+    if (tripDay <= 8) {
+      const stops = ["Delhi", "Rampur", "Tabo", "Kaza", "Kaza", "Kaza", "Kalpa", "Shimla", "Delhi"];
+      return `Day 0${tripDay} • ${stops[tripDay]}`;
+    }
+    return "Trip Complete";
+  })();
   const statusConfig: Record<
     SyncStatus,
     { label: string; dotClass: string; pillClass: string; Icon: typeof Wifi }
@@ -86,12 +99,23 @@ export function Header({
             <h1 className="truncate text-sm font-bold tracking-tight sm:text-base">
               {tripName}
             </h1>
-            <div
-              className={`mt-0.5 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.pillClass}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
-              <StatusIcon className="h-3 w-3" />
-              <span className="truncate">{st.label}</span>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <div
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${st.pillClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
+                <StatusIcon className="h-2.5 w-2.5" />
+                <span className="truncate">{st.label}</span>
+              </div>
+              <span
+                className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  isDark
+                    ? "border-cyan-500/25 bg-cyan-500/10 text-cyan-300"
+                    : "border-teal-600/25 bg-teal-50 text-teal-800"
+                }`}
+              >
+                {tripBadge}
+              </span>
             </div>
           </div>
         </div>
@@ -132,7 +156,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Trip settings and common kitty"
+            aria-label="Trip settings"
             className={`flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95 ${
               isDark
                 ? "border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white"

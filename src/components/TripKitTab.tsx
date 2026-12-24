@@ -16,9 +16,11 @@ import {
   Snowflake,
   Stethoscope,
   Trash2,
+  Users,
   Utensils,
   Wallet
 } from "lucide-react";
+import type { Member } from "../types/trip";
 
 type KitSection = "packing" | "route" | "sos";
 type PackingCategory =
@@ -28,7 +30,8 @@ type PackingCategory =
   | "camera"
   | "food"
   | "docs"
-  | "pretrip";
+  | "pretrip"
+  | "group";
 type SosSubTab = "contacts" | "medical" | "hacks";
 
 interface PackingItem {
@@ -125,7 +128,19 @@ const PACKING_CATS: Array<{
   { id: "camera", label: "Cam/Tech", Icon: Camera },
   { id: "food", label: "Tiffin/Food", Icon: Utensils },
   { id: "docs", label: "Docs & ₹", Icon: Wallet },
-  { id: "pretrip", label: "Pre-Trip", Icon: Compass }
+  { id: "pretrip", label: "Pre-Trip", Icon: Compass },
+  { id: "group", label: "Group Gear", Icon: Users }
+];
+
+const SHARED_GROUP_GEAR: Array<{ id: string; label: string }> = [
+  { id: "sg_oximeter", label: "Pulse Oximeter" },
+  { id: "sg_multiplug", label: "Multi-Plug Spike Board" },
+  { id: "sg_firstaid", label: "Group First-Aid + Volini" },
+  { id: "sg_gopro", label: "Extra GoPro Stick / Mount" },
+  { id: "sg_aux", label: "Car Aux + Offline Playlist" },
+  { id: "sg_torch", label: "High-Beam Torch / Lamp" },
+  { id: "sg_thermos", label: "1L Group Hot-Water Flask" },
+  { id: "sg_cards", label: "UNO / Playing Cards (Nights)" }
 ];
 
 interface ItineraryDay {
@@ -247,18 +262,58 @@ const EMERGENCY_NUMBERS = [
 ];
 
 interface TripKitTabProps {
+  members: Member[];
   currentUserId: string;
   currentUserName: string;
+  sharedGear?: Record<string, string>;
+  onToggleSharedGear?: (gearId: string, memberId: string | null) => Promise<void>;
   isDark: boolean;
 }
 
-export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTabProps) {
+export function TripKitTab({
+  members,
+  currentUserId,
+  currentUserName,
+  sharedGear = {},
+  onToggleSharedGear,
+  isDark
+}: TripKitTabProps) {
   const [section, setSection] = useState<KitSection>("packing");
   const [activeCat, setActiveCat] = useState<PackingCategory>("wear");
   const [activeDayIdx, setActiveDayIdx] = useState<number>(2);
   const [sosTab, setSosTab] = useState<SosSubTab>("contacts");
   const [newItemText, setNewItemText] = useState("");
   const [copiedSos, setCopiedSos] = useState(false);
+
+  const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const healthKey = `spiti_health_${currentUserId}_${todayKey}`;
+  const [waterMl, setWaterMl] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(healthKey);
+      return raw ? (JSON.parse(raw).waterMl ?? 0) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [spo2, setSpo2] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(healthKey);
+      return raw ? (JSON.parse(raw).spo2 ?? "") : "";
+    } catch {
+      return "";
+    }
+  });
+
+  function saveHealth(nextWater: number, nextSpo2: string) {
+    setWaterMl(nextWater);
+    setSpo2(nextSpo2);
+    try {
+      localStorage.setItem(healthKey, JSON.stringify({ waterMl: nextWater, spo2: nextSpo2 }));
+    } catch {
+      // ignore
+    }
+  }
 
   const storageKey = `spiti_tripkit_v2_${currentUserId}`;
 
@@ -421,11 +476,14 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
               />
             </div>
 
-            {/* 7 Category Pills (4 + 3 compact flex/grid — Zero Scroll) */}
+            {/* 8 Category Pills (4x2 Symmetrical Grid — Zero Scroll) */}
             <div className="mt-2.5 grid grid-cols-4 gap-1">
               {PACKING_CATS.map(({ id, label, Icon }) => {
-                const catItems = allItems.filter((i) => i.cat === id);
-                const catDone = catItems.filter((i) => checkedIds[i.id]).length;
+                const isGroup = id === "group";
+                const catItems = isGroup ? SHARED_GROUP_GEAR : allItems.filter((i) => i.cat === id);
+                const catDone = isGroup
+                  ? SHARED_GROUP_GEAR.filter((g) => Boolean(sharedGear[g.id])).length
+                  : catItems.filter((i) => checkedIds[i.id]).length;
                 const active = activeCat === id;
                 const allDone = catItems.length > 0 && catDone === catItems.length;
                 return (
@@ -466,75 +524,122 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
 
           {/* Active Category Items (2-Col Compact Grid) */}
           <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-            <div className="grid grid-cols-2 gap-1.5">
-              {visibleItems.map((item) => {
-                const checked = Boolean(checkedIds[item.id]);
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] leading-tight transition ${
-                      checked
-                        ? isDark
-                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                          : "border-emerald-400 bg-emerald-50 text-emerald-900"
-                        : isDark
-                        ? "border-slate-800 bg-slate-950/50 text-slate-200"
-                        : "border-slate-200 bg-slate-50 text-slate-800"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleItem(item.id)}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                    >
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                          checked
-                            ? "border-emerald-500 bg-emerald-500 text-slate-950"
-                            : "border-slate-400 dark:border-slate-600"
+            {activeCat === "group" ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-cyan-600 dark:text-cyan-400">
+                    Shared Group Gear (Tap to Claim)
+                  </span>
+                  <span className="text-[10px] text-slate-400">Synced live across all 6</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {SHARED_GROUP_GEAR.map((g) => {
+                    const ownerId = sharedGear[g.id];
+                    const owner = ownerId ? memberMap.get(ownerId) : null;
+                    const isMine = ownerId === currentUserId;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => void onToggleSharedGear?.(g.id, isMine ? null : currentUserId)}
+                        className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-2 text-left text-[11px] transition active:scale-95 ${
+                          owner
+                            ? isMine
+                              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200"
+                              : "border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-200"
+                            : isDark
+                            ? "border-slate-800 bg-slate-950/50 text-slate-300"
+                            : "border-slate-200 bg-slate-50 text-slate-700"
                         }`}
                       >
-                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                      </span>
-                      <span className={`line-clamp-2 font-medium ${checked ? "line-through opacity-75" : ""}`}>
-                        {item.label}
-                      </span>
-                    </button>
-                    {item.custom && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCustom(item.id)}
-                        aria-label="Remove item"
-                        className="shrink-0 text-slate-400 hover:text-rose-400"
-                      >
-                        <Trash2 className="h-3 w-3" />
+                        <span className="line-clamp-2 font-medium">{g.label}</span>
+                        <span
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                            owner
+                              ? "bg-slate-900 text-white dark:bg-slate-800"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {owner ? owner.name.split(" ")[0] : "Claim"}
+                        </span>
                       </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {visibleItems.map((item) => {
+                    const checked = Boolean(checkedIds[item.id]);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] leading-tight transition ${
+                          checked
+                            ? isDark
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                              : "border-emerald-400 bg-emerald-50 text-emerald-900"
+                            : isDark
+                            ? "border-slate-800 bg-slate-950/50 text-slate-200"
+                            : "border-slate-200 bg-slate-50 text-slate-800"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleItem(item.id)}
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                        >
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                              checked
+                                ? "border-emerald-500 bg-emerald-500 text-slate-950"
+                                : "border-slate-400 dark:border-slate-600"
+                            }`}
+                          >
+                            {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                          </span>
+                          <span className={`line-clamp-2 font-medium ${checked ? "line-through opacity-75" : ""}`}>
+                            {item.label}
+                          </span>
+                        </button>
+                        {item.custom && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCustom(item.id)}
+                            aria-label="Remove item"
+                            className="shrink-0 text-slate-400 hover:text-rose-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
-            <form onSubmit={handleAddCustom} className="mt-2 flex gap-1.5">
-              <input
-                type="text"
-                placeholder={`Add custom ${PACKING_CATS.find((c) => c.id === activeCat)?.label} item...`}
-                value={newItemText}
-                onChange={(e) => setNewItemText(e.target.value)}
-                className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${
-                  isDark
-                    ? "border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500"
-                    : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
-                }`}
-              />
-              <button
-                type="submit"
-                disabled={!newItemText.trim()}
-                className="inline-flex items-center gap-1 rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:opacity-40"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add
-              </button>
-            </form>
+                <form onSubmit={handleAddCustom} className="mt-2 flex gap-1.5">
+                  <input
+                    type="text"
+                    placeholder={`Add custom ${PACKING_CATS.find((c) => c.id === activeCat)?.label} item...`}
+                    value={newItemText}
+                    onChange={(e) => setNewItemText(e.target.value)}
+                    className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${
+                      isDark
+                        ? "border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500"
+                        : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newItemText.trim()}
+                    className="inline-flex items-center gap-1 rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </>
       )}
@@ -689,6 +794,35 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
 
           {sosTab === "medical" && (
             <div className="space-y-2">
+              {/* Daily Hydration & SpO2 Quick-Check */}
+              <div className={`flex items-center justify-between gap-2 rounded-2xl border p-2.5 text-[11px] ${cardBg}`}>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-cyan-600 dark:text-cyan-400">
+                    💧 {(waterMl / 1000).toFixed(2)}L / 3.5L
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => saveHealth(Math.min(5000, waterMl + 250), spo2)}
+                    className="rounded-lg bg-cyan-500/20 px-2 py-1 font-bold text-cyan-600 dark:text-cyan-300"
+                  >
+                    +250ml
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-slate-400">SpO2%</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="94"
+                    value={spo2}
+                    onChange={(e) => saveHealth(waterMl, e.target.value)}
+                    className={`w-12 rounded-lg border px-1.5 py-1 text-center font-bold tabular-nums outline-none ${
+                      isDark ? "border-slate-800 bg-slate-950 text-slate-100" : "border-slate-200 bg-slate-50 text-slate-900"
+                    }`}
+                  />
+                </div>
+              </div>
+
               <div className={`rounded-2xl border p-3 ${isDark ? "border-amber-500/30 bg-amber-500/10" : "border-amber-300 bg-amber-50"}`}>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-300">
                   <AlertTriangle className="h-4 w-4 shrink-0" />

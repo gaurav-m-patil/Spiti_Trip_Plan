@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canMemberLogExpenses, canModifyExpense, isAdminMember } from "../access";
+import { canMemberLogExpenses, canModifyExpense, canModifySettlement, isAdminMember } from "../access";
 import { decodeAdminPin, DEMO_PIN, DEMO_PIN_HASH, encodeAdminPin, hashPin, verifyPin } from "../pin";
 import {
+  allocateUnifiedSettlement,
   computeEqualSplits,
   computeMemberBalances,
   computeShareSplits,
@@ -386,5 +387,67 @@ describe("Group balances, personal expenses & debt simplification", () => {
     expect(transfers).toEqual([
       { fromMemberId: "m2", toMemberId: "m1", amountPaise: toPaise(2500) }
     ]);
+  });
+
+  it("allocates unified settlements between Pool dues and On-Trip balances without double-counting", () => {
+    const members: Member[] = [
+      { id: "m1", name: "Gaurav", initials: "GP", color: "#22d3ee", sharingTier: "3-sharing" },
+      { id: "m2", name: "Anjali", initials: "AV", color: "#10b981", sharingTier: "3-sharing" }
+    ];
+    const pool = computeTripCollections(
+      members,
+      { twoSharingPaise: toPaise(20000), threeSharingPaise: toPaise(20000), gstPercent: 5 },
+      [
+        {
+          id: "col_u2",
+          docType: "collection",
+          memberId: "m2",
+          amountPaise: toPaise(18000),
+          paymentMode: "UPI",
+          date: "2026-12-16",
+          createdAt: "2026-12-16T10:00:00Z",
+          updatedAt: "2026-12-16T10:00:00Z"
+        }
+      ]
+    );
+    // Anjali owes ₹3,000 in Pool; settles ₹3,500 to Gaurav -> ₹3,000 goes to Pool, ₹500 to On-Trip
+    expect(
+      allocateUnifiedSettlement({
+        fromMemberId: "m2",
+        toMemberId: "m1",
+        amountPaise: toPaise(3500),
+        poolStatuses: pool.statuses,
+        organizerId: "m1"
+      })
+    ).toEqual({
+      poolCollectionPaise: toPaise(3000),
+      tripSettlementPaise: toPaise(500)
+    });
+
+    // Paying another member (not organizer) goes 100% to On-Trip settlement
+    expect(
+      allocateUnifiedSettlement({
+        fromMemberId: "m1",
+        toMemberId: "m2",
+        amountPaise: toPaise(1000),
+        poolStatuses: pool.statuses,
+        organizerId: "m1"
+      })
+    ).toEqual({
+      poolCollectionPaise: 0,
+      tripSettlementPaise: toPaise(1000)
+    });
+  });
+
+  it("enforces settlement ownership: admin can delete any, member only their own after unlock", () => {
+    const admin = { ...MEMBERS[0], role: "organizer" as const };
+    const member2 = { ...MEMBERS[1], role: "member" as const };
+    const stl = { loggedBy: "m2", fromMemberId: "m2" };
+    const otherStl = { loggedBy: "m3", fromMemberId: "m3" };
+
+    expect(canModifySettlement(otherStl, admin, "2027-01-01")).toBe(true);
+    expect(canModifySettlement(stl, member2, "2027-01-01")).toBe(false);
+    expect(canModifySettlement(stl, member2, "2027-02-05")).toBe(true);
+    expect(canModifySettlement(otherStl, member2, "2027-02-05")).toBe(false);
   });
 });

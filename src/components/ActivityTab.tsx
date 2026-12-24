@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarChart3, Receipt } from "lucide-react";
 import type { ExpenseDoc, Member, MemberBalance } from "../types/trip";
 import { InsightsTab } from "./InsightsTab";
@@ -12,9 +12,11 @@ interface ActivityTabProps {
   totalGroupSpendPaise: number;
   poolTotalPaise: number;
   budgetPaise: number;
+  initialPayerFilter?: string;
   canEdit: boolean;
   isDark: boolean;
   onEditExpense: (exp: ExpenseDoc) => void;
+  onRepeatExpense: (exp: ExpenseDoc) => void;
   onDeleteExpense: (exp: ExpenseDoc) => Promise<void>;
 }
 
@@ -26,12 +28,20 @@ export function ActivityTab({
   totalGroupSpendPaise,
   poolTotalPaise,
   budgetPaise,
+  initialPayerFilter = "all",
   canEdit,
   isDark,
   onEditExpense,
+  onRepeatExpense,
   onDeleteExpense
 }: ActivityTabProps) {
   const [view, setView] = useState<"ledger" | "insights">("ledger");
+
+  useEffect(() => {
+    if (initialPayerFilter !== "all") {
+      setView("ledger");
+    }
+  }, [initialPayerFilter]);
 
   return (
     <div className="space-y-3 pb-4">
@@ -80,9 +90,11 @@ export function ActivityTab({
           members={members}
           currentUser={currentUser}
           expenses={expenses}
+          initialPayerFilter={initialPayerFilter}
           canEdit={canEdit}
           isDark={isDark}
           onEdit={onEditExpense}
+          onRepeat={onRepeatExpense}
           onDelete={onDeleteExpense}
         />
       ) : (

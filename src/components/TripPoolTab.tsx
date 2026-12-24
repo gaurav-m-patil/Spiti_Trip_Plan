@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, Copy, Plus, Ticket, Trash2, Users, Wallet, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, Copy, ExternalLink, Plus, Ticket, Trash2, Users, Wallet, X } from "lucide-react";
 import { DEFAULT_PACKAGE_TIERS } from "../lib/constants";
-import { formatINR, toPaise } from "../lib/currency";
+import { buildUpiLink, formatINR, toPaise } from "../lib/currency";
 import { computeTripCollections } from "../lib/settlement";
 import type {
   Member,
@@ -113,6 +113,7 @@ export function TripPoolTab({
   const [payDate, setPayDate] = useState(todayStr);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedReminder, setCopiedReminder] = useState(false);
 
   const activeStatus: MemberCollectionStatus | null = activeMemberId
     ? summary.statuses.find((s) => s.member.id === activeMemberId) ?? null
@@ -623,6 +624,47 @@ export function TripPoolTab({
                 </div>
               )}
             </div>
+
+            {/* 1-Tap UPI Pay & WhatsApp Reminder when balance is pending */}
+            {activeStatus.remainingPaise > 0 && (() => {
+              const organizer = meta.members.find((m) => m.id === "m1") ?? meta.members[0];
+              const upiUrl = organizer?.upiId
+                ? buildUpiLink({
+                    upiId: organizer.upiId,
+                    payeeName: organizer.name,
+                    amountPaise: activeStatus.remainingPaise,
+                    note: `Spiti Trip Pool (${activeStatus.member.name.split(" ")[0]})`
+                  })
+                : null;
+              return (
+                <div className="mb-3 flex gap-1.5">
+                  {upiUrl && (
+                    <a
+                      href={upiUrl}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-cyan-500 py-1.5 text-[11px] font-bold text-slate-950"
+                    >
+                      <ExternalLink className="h-3 w-3" /> Pay {formatINR(activeStatus.remainingPaise)} UPI
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const first = activeStatus.member.name.split(" ")[0];
+                      const msg = `Hey ${first}! Spiti Pool update: Total ${formatINR(activeStatus.totalDuePaise)} • Paid ${formatINR(activeStatus.paidPaise)} • Pending ${formatINR(activeStatus.remainingPaise)}${organizer?.upiId ? ` (UPI: ${organizer.upiId})` : ""}.`;
+                      await navigator.clipboard.writeText(msg);
+                      setCopiedReminder(true);
+                      setTimeout(() => setCopiedReminder(false), 2000);
+                    }}
+                    className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-semibold ${
+                      isDark ? "border-white/10 bg-white/5 text-slate-200" : "border-slate-200 bg-slate-100 text-slate-800"
+                    }`}
+                  >
+                    <Copy className="h-3 w-3" />
+                    {copiedReminder ? "Copied Reminder!" : "Copy Reminder"}
+                  </button>
+                </div>
+              );
+            })()}
 
             {/* 1-Tap Add Lumpsum Part (Admin only) */}
             {canEdit ? (

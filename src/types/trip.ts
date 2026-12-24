@@ -54,6 +54,7 @@ export interface TripMetaDoc {
   members: Member[];
   budgetPaise: number;
   packageTiers?: PackageTiersConfig;
+  sharedGear?: Record<string, string>; // gearId -> memberId
   locations: SpitiLocation[];
   currency: "INR";
   updatedAt: string;
@@ -87,6 +88,7 @@ export interface SettlementDoc {
   toMemberId: string;
   amountPaise: number;
   paymentMode: PaymentMode;
+  loggedBy?: string;
   note?: string;
   date: string; // YYYY-MM-DD
   createdAt: string;

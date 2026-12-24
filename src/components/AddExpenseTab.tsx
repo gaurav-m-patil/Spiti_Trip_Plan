@@ -22,10 +22,12 @@ interface AddExpenseTabProps {
   currentUserId: string;
   kittyRemainingPaise: number;
   editingExpense: ExpenseDoc | null;
+  repeatingExpense?: ExpenseDoc | null;
   canEdit: boolean;
   isDark: boolean;
   onSave: (expense: Omit<ExpenseDoc, "id" | "docType" | "createdAt" | "updatedAt">, editId?: string) => Promise<void>;
   onCancelEdit: () => void;
+  onClearRepeat?: () => void;
 }
 
 function todayStr(): string {
@@ -36,15 +38,29 @@ function todayStr(): string {
   return `${y}-${m}-${d}`;
 }
 
+function defaultLocationForToday(): SpitiLocation {
+  const d = todayStr();
+  if (d === "2027-02-06") return "Delhi";
+  if (d === "2027-02-07") return "Rampur";
+  if (d === "2027-02-08") return "Tabo";
+  if (d >= "2027-02-09" && d <= "2027-02-11") return "Kaza";
+  if (d === "2027-02-12") return "Kalpa";
+  if (d === "2027-02-13") return "Shimla";
+  if (d === "2027-02-14") return "Delhi";
+  return "Kaza";
+}
+
 export function AddExpenseTab({
   members,
   currentUserId,
   kittyRemainingPaise: _kittyRemainingPaise,
   editingExpense,
+  repeatingExpense,
   canEdit,
   isDark,
   onSave,
-  onCancelEdit
+  onCancelEdit,
+  onClearRepeat
 }: AddExpenseTabProps) {
   const [amountInput, setAmountInput] = useState("");
   const [title, setTitle] = useState("");
@@ -57,7 +73,7 @@ export function AddExpenseTab({
   );
   const [category, setCategory] = useState<ExpenseCategory>("Food & Cafes");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("Cash");
-  const [location, setLocation] = useState<SpitiLocation>("Kaza");
+  const [location, setLocation] = useState<SpitiLocation>(defaultLocationForToday);
   const [note, setNote] = useState("");
   const [date, setDate] = useState<string>(todayStr);
   const [saving, setSaving] = useState(false);
@@ -109,6 +125,36 @@ export function AddExpenseTab({
       );
     }
   }, [editingExpense, members]);
+
+  // Populate form when repeating an existing expense as a brand-new entry
+  useEffect(() => {
+    if (!repeatingExpense || editingExpense) return;
+    setAmountInput(String(repeatingExpense.amountPaise / 100));
+    setTitle(repeatingExpense.title);
+    setPaidBy(currentUserId);
+    setSplitMode(repeatingExpense.splitMode);
+    setCategory(repeatingExpense.category);
+    setPaymentMode(repeatingExpense.paymentMode);
+    setLocation(repeatingExpense.location);
+    setDate(todayStr());
+
+    if (repeatingExpense.splitMode === "equal") {
+      setEqualMembers(Object.keys(repeatingExpense.splits));
+    } else if (repeatingExpense.splitMode === "exact") {
+      const next: Record<string, string> = {};
+      for (const m of members) {
+        const p = repeatingExpense.splits[m.id] ?? 0;
+        next[m.id] = p > 0 ? String(p / 100) : "";
+      }
+      setExactInputs(next);
+    } else if (repeatingExpense.splitMode === "shares") {
+      setShares(
+        repeatingExpense.shares ??
+          Object.fromEntries(members.map((m) => [m.id, repeatingExpense.splits[m.id] ? 1 : 0]))
+      );
+    }
+    onClearRepeat?.();
+  }, [repeatingExpense, editingExpense, currentUserId, members, onClearRepeat]);
 
   const amountPaise = useMemo(() => {
     const val = parseFloat(amountInput);
@@ -407,7 +453,51 @@ export function AddExpenseTab({
         </div>
 
         {splitMode === "equal" && (
-          <div className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="mt-2 space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className={`text-[10px] font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                Quick Split ({equalMembers.length}/{members.length}):
+              </span>
+              <div className="flex gap-1">
+                {[
+                  {
+                    label: "All",
+                    ids: members.map((m) => m.id)
+                  },
+                  {
+                    label: "Boys (3)",
+                    ids: members.filter((m) => ["m1", "m5", "m6"].includes(m.id)).map((m) => m.id)
+                  },
+                  {
+                    label: "Girls (3)",
+                    ids: members.filter((m) => ["m2", "m3", "m4"].includes(m.id)).map((m) => m.id)
+                  }
+                ]
+                  .filter((p) => p.ids.length > 0)
+                  .map((preset) => {
+                    const isPresetActive =
+                      preset.ids.length === equalMembers.length &&
+                      preset.ids.every((id) => equalMembers.includes(id));
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setEqualMembers(preset.ids)}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition active:scale-95 ${
+                          isPresetActive
+                            ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
+                            : isDark
+                            ? "border-slate-800 bg-slate-950/60 text-slate-400"
+                            : "border-slate-200 bg-slate-50 text-slate-600"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {members.map((m) => {
               const included = equalMembers.includes(m.id);
               const share = resolvedSplits[m.id] ?? 0;
@@ -445,6 +535,7 @@ export function AddExpenseTab({
                 </button>
               );
             })}
+            </div>
           </div>
         )}
 

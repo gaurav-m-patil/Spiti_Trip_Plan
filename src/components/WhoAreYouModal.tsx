@@ -34,6 +34,8 @@ export function WhoAreYouModal({
   const [error, setError] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
 
   if (!open) return null;
 
@@ -66,6 +68,13 @@ export function WhoAreYouModal({
 
   async function verifyPinValue(pin: string) {
     if (!selectedMember || busy) return;
+    const now = Date.now();
+    if (lockedUntil > now) {
+      const secs = Math.ceil((lockedUntil - now) / 1000);
+      triggerNudge(`Too many attempts. Wait ${secs}s`);
+      setPinInput("");
+      return;
+    }
     if (!/^\d{4}$/.test(pin)) {
       triggerNudge("Enter a 4-digit numeric PIN");
       return;
@@ -76,10 +85,21 @@ export function WhoAreYouModal({
     try {
       const ok = await verifyPin(pin, selectedMember.pinHash);
       if (!ok) {
-        triggerNudge("Incorrect 4-digit PIN");
+        const nextFails = failedAttempts + 1;
+        setFailedAttempts(nextFails);
+        if (nextFails >= 5) {
+          setLockedUntil(Date.now() + 30000);
+          setFailedAttempts(0);
+          triggerNudge("5 wrong PINs — locked for 30s");
+        } else {
+          triggerNudge(`Incorrect PIN (${5 - nextFails} left)`);
+        }
         setPinInput("");
         return;
       }
+
+      setFailedAttempts(0);
+      setLockedUntil(0);
 
       if (isFirstLogin(selectedMember)) {
         setStep("force-change");

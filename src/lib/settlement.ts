@@ -387,3 +387,31 @@ export function computeUnifiedBalances(
 
   return cloned;
 }
+
+/**
+ * Allocates a unified settlement payment between Pool dues (paid to organizer)
+ * and On-Trip expense settlements so Pool & Balances never double-count.
+ */
+export function allocateUnifiedSettlement(params: {
+  fromMemberId: string;
+  toMemberId: string;
+  amountPaise: number;
+  poolStatuses: MemberCollectionStatus[];
+  organizerId?: string;
+}): {
+  poolCollectionPaise: number;
+  tripSettlementPaise: number;
+} {
+  const { fromMemberId, toMemberId, amountPaise, poolStatuses, organizerId = "m1" } = params;
+  if (amountPaise <= 0) {
+    return { poolCollectionPaise: 0, tripSettlementPaise: 0 };
+  }
+  if (toMemberId === organizerId && fromMemberId !== organizerId) {
+    const memberPool = poolStatuses.find((s) => s.member.id === fromMemberId);
+    const pendingPool = Math.max(0, memberPool?.remainingPaise ?? 0);
+    const poolCollectionPaise = Math.min(amountPaise, pendingPool);
+    const tripSettlementPaise = amountPaise - poolCollectionPaise;
+    return { poolCollectionPaise, tripSettlementPaise };
+  }
+  return { poolCollectionPaise: 0, tripSettlementPaise: amountPaise };
+}

@@ -37,3 +37,16 @@ export function canModifyExpense(
   }
   return expense.paidBy === member.id;
 }
+
+export function canModifySettlement(
+  settlement: Pick<import("../types/trip").SettlementDoc, "loggedBy" | "fromMemberId">,
+  member: Member,
+  currentDateStr: string = getLocalDateStr()
+): boolean {
+  if (isAdminMember(member)) return true;
+  if (!canMemberLogExpenses(member, currentDateStr)) return false;
+  if (settlement.loggedBy) {
+    return settlement.loggedBy === member.id;
+  }
+  return settlement.fromMemberId === member.id;
+}

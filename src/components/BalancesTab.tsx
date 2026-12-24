@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Copy, ExternalLink, Trash2, Wallet, X } from "lucide-react";
+import { canModifySettlement } from "../lib/access";
 import { buildUpiLink, formatINR, toPaise } from "../lib/currency";
 import { computeUnifiedBalances, simplifyDebts } from "../lib/settlement";
 import type {
@@ -13,6 +14,7 @@ import type {
 
 interface BalancesTabProps {
   members: Member[];
+  currentUser: Member;
   balances: MemberBalance[];
   transfers: SimplifiedTransfer[];
   poolStatuses: MemberCollectionStatus[];
@@ -23,11 +25,13 @@ interface BalancesTabProps {
   kittyTotalInPaise: number;
   canEdit: boolean;
   isDark: boolean;
+  onInspectMember?: (memberId: string) => void;
   onRecordSettlement: (params: {
     fromMemberId: string;
     toMemberId: string;
     amountPaise: number;
     paymentMode: PaymentMode;
+    includePoolDues?: boolean;
     note?: string;
   }) => Promise<void>;
   onDeleteSettlement: (id: string) => Promise<void>;
@@ -35,6 +39,7 @@ interface BalancesTabProps {
 
 export function BalancesTab({
   members,
+  currentUser,
   balances,
   transfers,
   poolStatuses,
@@ -45,6 +50,7 @@ export function BalancesTab({
   kittyTotalInPaise,
   canEdit,
   isDark,
+  onInspectMember,
   onRecordSettlement,
   onDeleteSettlement
 }: BalancesTabProps) {
@@ -97,6 +103,7 @@ export function BalancesTab({
         toMemberId: settleTarget.toMemberId,
         amountPaise: paise,
         paymentMode: settleMode,
+        includePoolDues,
         note: paise < settleTarget.amountPaise ? "Partial settlement" : "Full settlement"
       });
       setSettleTarget(null);
@@ -306,7 +313,13 @@ export function BalancesTab({
           const isNegative = b.netPaise < 0;
           const firstName = b.member.name.split(" ")[0];
           return (
-            <div key={b.member.id} className={`rounded-2xl border p-2.5 ${cardBg}`}>
+            <button
+              key={b.member.id}
+              type="button"
+              onClick={() => onInspectMember?.(b.member.id)}
+              title="Tap to view member's expenses"
+              className={`rounded-2xl border p-2.5 text-left transition active:scale-[0.98] ${cardBg} hover:border-cyan-500/40`}
+            >
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
@@ -347,7 +360,7 @@ export function BalancesTab({
                   Share <span className={`font-semibold ${isDark ? "text-slate-200" : "text-slate-900"}`}>{formatINR(b.fairSharePaise)}</span>
                 </span>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -392,7 +405,7 @@ export function BalancesTab({
                       <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                         {formatINR(s.amountPaise)}
                       </span>
-                      {canEdit && (
+                      {canEdit && canModifySettlement(s, currentUser) && (
                         <button
                           type="button"
                           onClick={() => onDeleteSettlement(s.id)}
