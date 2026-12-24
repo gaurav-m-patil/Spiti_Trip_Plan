@@ -794,34 +794,87 @@ export function TripKitTab({
 
           {sosTab === "medical" && (
             <div className="space-y-2">
-              {/* Daily Hydration & SpO2 Quick-Check */}
-              <div className={`flex items-center justify-between gap-2 rounded-2xl border p-2.5 text-[11px] ${cardBg}`}>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-cyan-600 dark:text-cyan-400">
-                    💧 {(waterMl / 1000).toFixed(2)}L / 3.5L
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => saveHealth(Math.min(5000, waterMl + 250), spo2)}
-                    className="rounded-lg bg-cyan-500/20 px-2 py-1 font-bold text-cyan-600 dark:text-cyan-300"
-                  >
-                    +250ml
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-slate-400">SpO2%</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="94"
-                    value={spo2}
-                    onChange={(e) => saveHealth(waterMl, e.target.value)}
-                    className={`w-12 rounded-lg border px-1.5 py-1 text-center font-bold tabular-nums outline-none ${
-                      isDark ? "border-slate-800 bg-slate-950 text-slate-100" : "border-slate-200 bg-slate-50 text-slate-900"
-                    }`}
-                  />
-                </div>
-              </div>
+              {/* Daily Hydration & SpO2 Quick-Check with Live Altitude Feedback */}
+              {(() => {
+                const spo2Num = parseInt(spo2, 10);
+                const hasSpo2 = Number.isFinite(spo2Num) && spo2Num > 0 && spo2Num <= 100;
+                const spo2Status = !hasSpo2
+                  ? null
+                  : spo2Num >= 90
+                  ? { label: "Normal", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" }
+                  : spo2Num >= 80
+                  ? { label: "Hydrate + Rest", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-300" }
+                  : { label: "Low! O2 + Descend", cls: "bg-rose-500/20 text-rose-600 dark:text-rose-300" };
+                const waterPct = Math.min(100, Math.round((waterMl / 3500) * 100));
+
+                return (
+                  <div className={`rounded-2xl border p-2.5 text-[11px] space-y-2 ${cardBg}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-cyan-600 dark:text-cyan-400 tabular-nums">
+                          💧 {(waterMl / 1000).toFixed(2)}L / 3.5L
+                        </span>
+                        {waterMl > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => saveHealth(Math.max(0, waterMl - 250), spo2)}
+                            aria-label="Subtract 250ml"
+                            className={`rounded-lg border px-1.5 py-0.5 font-bold ${
+                              isDark ? "border-slate-700 bg-slate-800 text-slate-300" : "border-slate-200 bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            -
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => saveHealth(Math.min(5000, waterMl + 250), spo2)}
+                          className="rounded-lg bg-cyan-500/20 px-2 py-0.5 font-bold text-cyan-600 dark:text-cyan-300"
+                        >
+                          +250ml
+                        </button>
+                        {waterMl > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => saveHealth(0, spo2)}
+                            className="text-[10px] font-semibold text-slate-400 hover:text-rose-400"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span className="font-semibold text-slate-400">SpO2</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="40"
+                          max="100"
+                          placeholder="94"
+                          value={spo2}
+                          onChange={(e) => saveHealth(waterMl, e.target.value)}
+                          className={`w-11 rounded-lg border px-1 py-0.5 text-center font-bold tabular-nums outline-none ${
+                            isDark ? "border-slate-800 bg-slate-950 text-slate-100" : "border-slate-200 bg-slate-50 text-slate-900"
+                          }`}
+                        />
+                        {spo2Status && (
+                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${spo2Status.cls}`}>
+                            {spo2Status.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`h-1.5 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+                        style={{ width: `${waterPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className={`rounded-2xl border p-3 ${isDark ? "border-amber-500/30 bg-amber-500/10" : "border-amber-300 bg-amber-50"}`}>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-300">
