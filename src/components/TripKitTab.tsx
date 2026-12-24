@@ -278,15 +278,28 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D8",
-    emoji: "🏁",
+    emoji: "🚂",
     dateLabel: "14 Feb",
     title: "Day 08 • Delhi (~8 AM) → Mumbai",
-    stay: "Return Train / Home",
+    stay: "Overnight Train",
     alt: "216m → 14m",
     signal: "All 4G/5G",
     meals: "Self (Pack return tiffin)",
-    highlights: "Reach Delhi around 8 AM with full memory cards! Board return train/flight post 2 PM.",
-    tip: "Keep original ID handy, stretch legs off the bus, and settle final balances in the app!",
+    highlights: "Volvo arrives Delhi ~8 AM; board return train/flight to Mumbai post 2 PM.",
+    tip: "Keep original ID handy, stretch legs off the bus, and check your Return PNR below!",
+    isTrain: true
+  },
+  {
+    day: "D9",
+    emoji: "🏠",
+    dateLabel: "15 Feb",
+    title: "Day 09 • Reach Mumbai (Home)",
+    stay: "Mumbai • Trip Ends",
+    alt: "14m (Sea Level)",
+    signal: "All 4G/5G",
+    meals: "Home!",
+    highlights: "Train arrives in Mumbai with full memory cards! Settle final trip balances in the app.",
+    tip: "Tap Balances → Copy WhatsApp Summary to wrap up any final ₹ splits cleanly.",
     isTrain: true
   }
 ];
@@ -722,15 +735,19 @@ export function TripKitTab({
               </div>
             </div>
 
-            {/* 2-Row Visual Timeline with Arrows & Traveler Emojis */}
+            {/* 3-Row Visual Timeline (4 + 4 + 3) with Arrows & Traveler Emojis */}
             <div className="space-y-1.5">
-              {[ITINERARY_DAYS.slice(0, 5), ITINERARY_DAYS.slice(5, 10)].map((row, rowIdx) => (
-                <div key={rowIdx} className="flex items-center gap-0.5">
-                  {row.map((d, colIdx) => {
-                    const idx = rowIdx * 5 + colIdx;
+              {[
+                { items: ITINERARY_DAYS.slice(0, 4), offset: 0 },
+                { items: ITINERARY_DAYS.slice(4, 8), offset: 4 },
+                { items: ITINERARY_DAYS.slice(8, 11), offset: 8 }
+              ].map((row, rowIdx) => (
+                <div key={rowIdx} className="flex items-center gap-1">
+                  {row.items.map((d, colIdx) => {
+                    const idx = row.offset + colIdx;
                     const active = idx === activeDayIdx;
                     return (
-                      <div key={d.day} className="flex min-w-0 flex-1 items-center gap-0.5">
+                      <div key={d.day} className="flex min-w-0 flex-1 items-center gap-1">
                         <button
                           type="button"
                           onClick={() => setActiveDayIdx(idx)}
@@ -750,7 +767,7 @@ export function TripKitTab({
                           <span className="mt-0.5 text-[10px] font-extrabold leading-none">{d.day}</span>
                           <span className="mt-0.5 text-[8px] font-medium opacity-70 leading-none">{d.dateLabel}</span>
                         </button>
-                        {colIdx < row.length - 1 && (
+                        {colIdx < row.items.length - 1 && (
                           <span className="shrink-0 text-[10px] font-bold text-slate-400">→</span>
                         )}
                       </div>
@@ -824,7 +841,7 @@ export function TripKitTab({
                           )}
                         </button>
                         <a
-                          href={`https://www.confirmtkt.com/pnr-status/${pnr}`}
+                          href={`https://www.railyatri.in/pnr-status/${pnr}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`Check live status for PNR ${pnr}`}
