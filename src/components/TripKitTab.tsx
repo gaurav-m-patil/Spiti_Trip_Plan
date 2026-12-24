@@ -6,6 +6,7 @@ import {
   Check,
   Compass,
   Copy,
+  ExternalLink,
   HeartPulse,
   MapPin,
   Phone,
@@ -15,6 +16,7 @@ import {
   Shirt,
   Snowflake,
   Stethoscope,
+  Train,
   Trash2,
   Users,
   Utensils,
@@ -145,6 +147,8 @@ const SHARED_GROUP_GEAR: Array<{ id: string; label: string }> = [
 
 interface ItineraryDay {
   day: string;
+  emoji: string;
+  dateLabel: string;
   title: string;
   stay: string;
   alt: string;
@@ -153,11 +157,29 @@ interface ItineraryDay {
   highlights: string;
   tip: string;
   warn?: boolean;
+  isTrain?: boolean;
 }
+
+const GROUP_PNRS = ["8356972282", "3009717496", "8456998359", "1009971834"] as const;
 
 const ITINERARY_DAYS: ItineraryDay[] = [
   {
+    day: "MUM",
+    emoji: "🚂",
+    dateLabel: "05 Feb",
+    title: "Pre-Day • Mumbai → Delhi",
+    stay: "Overnight Train",
+    alt: "14m → 216m",
+    signal: "All 4G/5G",
+    meals: "Self (Pack Mumbai Tiffin!)",
+    highlights: "Board train from Mumbai to New Delhi / Hazrat Nizamuddin; arrive before 4 PM on 06 Feb.",
+    tip: "Carry home tiffin (Thepla/Puri-Sabzi), dry snacks, powerbank & light jacket for AC coach.",
+    isTrain: true
+  },
+  {
     day: "D0",
+    emoji: "🚌",
+    dateLabel: "06 Feb",
     title: "Day 00 • Delhi → Shimla",
     stay: "Overnight Volvo",
     alt: "216m → 2,276m",
@@ -168,6 +190,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D1",
+    emoji: "🌲",
+    dateLabel: "07 Feb",
     title: "Day 01 • Shimla → Rampur",
     stay: "Rampur",
     alt: "1,005m (Sutlej Valley)",
@@ -178,6 +202,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D2",
+    emoji: "❄️",
+    dateLabel: "08 Feb",
     title: "Day 02 • Rampur → Nako → Tabo",
     stay: "Tabo",
     alt: "3,625m (Nako) → 3,280m",
@@ -189,6 +215,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D3",
+    emoji: "🏔️",
+    dateLabel: "09 Feb",
     title: "Day 03 • Tabo → Dhankar → Kaza",
     stay: "Kaza",
     alt: "3,890m (Dhankar) → 3,800m",
@@ -200,6 +228,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D4",
+    emoji: "🌉",
+    dateLabel: "10 Feb",
     title: "Day 04 • Key → Chicham → Kibber",
     stay: "Kaza",
     alt: "4,166m – 4,270m",
@@ -211,6 +241,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D5",
+    emoji: "📮",
+    dateLabel: "11 Feb",
     title: "Day 05 • Langza → Komic → Hikkim",
     stay: "Kaza",
     alt: "4,400m – 4,587m (Highest!)",
@@ -222,6 +254,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D6",
+    emoji: "🍎",
+    dateLabel: "12 Feb",
     title: "Day 06 • Kaza → Pooh → Kalpa",
     stay: "Kalpa",
     alt: "3,800m → 2,960m",
@@ -232,6 +266,8 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D7",
+    emoji: "🛍️",
+    dateLabel: "13 Feb",
     title: "Day 07 • Kalpa → Shimla → Delhi",
     stay: "Overnight Volvo",
     alt: "2,960m → 2,276m → Plains",
@@ -242,13 +278,16 @@ const ITINERARY_DAYS: ItineraryDay[] = [
   },
   {
     day: "D8",
+    emoji: "🏁",
+    dateLabel: "14 Feb",
     title: "Day 08 • Delhi (~8 AM) → Mumbai",
-    stay: "Trip Ends",
-    alt: "216m",
+    stay: "Return Train / Home",
+    alt: "216m → 14m",
     signal: "All 4G/5G",
     meals: "Self (Pack return tiffin)",
-    highlights: "Reach Delhi around 8 AM with full memory cards! Book Mumbai flight/train post 2 PM.",
-    tip: "Keep original ID handy, stretch legs off the bus, and settle final balances in the app!"
+    highlights: "Reach Delhi around 8 AM with full memory cards! Board return train/flight post 2 PM.",
+    tip: "Keep original ID handy, stretch legs off the bus, and settle final balances in the app!",
+    isTrain: true
   }
 ];
 
@@ -280,7 +319,9 @@ export function TripKitTab({
 }: TripKitTabProps) {
   const [section, setSection] = useState<KitSection>("packing");
   const [activeCat, setActiveCat] = useState<PackingCategory>("wear");
-  const [activeDayIdx, setActiveDayIdx] = useState<number>(2);
+  const [activeDayIdx, setActiveDayIdx] = useState<number>(0);
+  const [showPnrs, setShowPnrs] = useState<boolean>(false);
+  const [copiedPnr, setCopiedPnr] = useState<string | null>(null);
   const [sosTab, setSosTab] = useState<SosSubTab>("contacts");
   const [newItemText, setNewItemText] = useState("");
   const [copiedSos, setCopiedSos] = useState(false);
@@ -644,54 +685,135 @@ export function TripKitTab({
         </>
       )}
 
-      {/* SECTION 2: EXACT WANDERON DAY 00–08 ROUTE & AMS */}
+      {/* SECTION 2: MUMBAI ↔ SPITI 2-ROW JOURNEY TIMELINE + PNR TRACKER */}
       {section === "route" && (
         <>
           <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
-            <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
               <span className="font-bold uppercase tracking-wider text-slate-400">
-                Tap Day (00 → 08)
+                Mumbai → Spiti → Mumbai
               </span>
-              <span className="font-semibold text-cyan-600 dark:text-cyan-400">
-                Stay: {selectedDay.stay}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowPnrs((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                    showPnrs || selectedDay.isTrain
+                      ? "border-cyan-400 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
+                      : isDark
+                      ? "border-slate-700 bg-slate-800 text-slate-300"
+                      : "border-slate-200 bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  <Train className="h-3 w-3" />
+                  PNRs ({GROUP_PNRS.length})
+                </button>
+                <span className="font-semibold text-cyan-600 dark:text-cyan-400">
+                  {selectedDay.stay}
+                </span>
+              </div>
             </div>
-            <div className="grid grid-cols-9 gap-1">
-              {ITINERARY_DAYS.map((d, idx) => {
-                const active = idx === activeDayIdx;
-                return (
-                  <button
-                    key={d.day}
-                    type="button"
-                    onClick={() => setActiveDayIdx(idx)}
-                    className={`rounded-xl border py-1.5 text-[11px] font-bold transition active:scale-95 ${
-                      active
-                        ? "border-cyan-400 bg-cyan-500/20 text-cyan-600 dark:text-cyan-300"
-                        : d.warn
-                        ? isDark
-                          ? "border-amber-500/30 bg-amber-500/5 text-amber-300"
-                          : "border-amber-300 bg-amber-50 text-amber-800"
-                        : isDark
-                        ? "border-slate-800 bg-slate-950/50 text-slate-400"
-                        : "border-slate-200 bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    {d.day}
-                  </button>
-                );
-              })}
+
+            {/* 2-Row Visual Timeline with Arrows & Traveler Emojis */}
+            <div className="space-y-1.5">
+              {[ITINERARY_DAYS.slice(0, 5), ITINERARY_DAYS.slice(5, 10)].map((row, rowIdx) => (
+                <div key={rowIdx} className="flex items-center gap-0.5">
+                  {row.map((d, colIdx) => {
+                    const idx = rowIdx * 5 + colIdx;
+                    const active = idx === activeDayIdx;
+                    return (
+                      <div key={d.day} className="flex min-w-0 flex-1 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setActiveDayIdx(idx)}
+                          className={`flex min-w-0 flex-1 flex-col items-center rounded-xl border py-1 text-center transition active:scale-95 ${
+                            active
+                              ? "border-cyan-400 bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 shadow-sm"
+                              : d.warn
+                              ? isDark
+                                ? "border-amber-500/30 bg-amber-500/5 text-amber-300"
+                                : "border-amber-300 bg-amber-50 text-amber-800"
+                              : isDark
+                              ? "border-slate-800 bg-slate-950/50 text-slate-300"
+                              : "border-slate-200 bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span className="text-[11px] leading-none">{d.emoji}</span>
+                          <span className="mt-0.5 text-[10px] font-extrabold leading-none">{d.day}</span>
+                          <span className="mt-0.5 text-[8px] font-medium opacity-70 leading-none">{d.dateLabel}</span>
+                        </button>
+                        {colIdx < row.length - 1 && (
+                          <span className="shrink-0 text-[10px] font-bold text-slate-400">→</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className={`rounded-2xl border p-3.5 space-y-2.5 ${cardBg}`}>
+          {/* Mumbai ↔ Delhi Train & PNR Quick Tracker (Visible on Train days or when PNRs pill toggled) */}
+          {(showPnrs || selectedDay.isTrain) && (
+            <div className={`rounded-2xl border p-3 space-y-2 ${cardBg}`}>
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-bold text-cyan-600 dark:text-cyan-400">
+                  <Train className="h-3.5 w-3.5" />
+                  Mumbai ↔ Delhi Group PNRs
+                </span>
+                <span className="text-[10px] text-slate-400">Tap Live ↗ to check status</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {GROUP_PNRS.map((pnr) => (
+                  <div
+                    key={pnr}
+                    className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] ${
+                      isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <span className="font-mono font-bold tabular-nums">{pnr}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(pnr);
+                          setCopiedPnr(pnr);
+                          setTimeout(() => setCopiedPnr(null), 1500);
+                        }}
+                        aria-label={`Copy PNR ${pnr}`}
+                        className="rounded-md p-1 text-slate-400 hover:text-cyan-400"
+                      >
+                        {copiedPnr === pnr ? (
+                          <Check className="h-3 w-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
+                      <a
+                        href={`https://www.confirmtkt.com/pnr-status/${pnr}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Check live status for PNR ${pnr}`}
+                        className="inline-flex items-center gap-0.5 rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-600 dark:text-cyan-300"
+                      >
+                        Live <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className={`rounded-2xl border p-3.5 space-y-2 ${cardBg}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="flex items-center gap-1.5 text-sm font-extrabold">
                   <MapPin className={`h-4 w-4 shrink-0 ${selectedDay.warn ? "text-amber-400" : "text-cyan-400"}`} />
-                  {selectedDay.title}
+                  {selectedDay.emoji} {selectedDay.title}
                 </h3>
                 <p className={`mt-0.5 text-[11px] font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                  {selectedDay.alt} • {selectedDay.meals}
+                  {selectedDay.dateLabel} • {selectedDay.alt} • {selectedDay.meals}
                 </p>
               </div>
               <span
@@ -717,12 +839,12 @@ export function TripKitTab({
           </div>
 
           {/* Package Inclusions Reminder */}
-          <div className={`rounded-2xl border p-3 text-[11px] ${cardBg}`}>
+          <div className={`rounded-2xl border p-2.5 text-[11px] ${cardBg}`}>
             <div className="font-bold text-emerald-600 dark:text-emerald-400">
               WanderOn Stack: 12 Meals + Volvo + ILP + 24×7 Oxygen
             </div>
             <p className={`mt-0.5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
-              Excludes: Highway lunches/water, monastery entry/camera fees, and 4×4 upgrade if heavy snow blocks Tempo Traveller.
+              Excludes: Mumbai↔Delhi train food, highway lunches/water, monastery fees, &amp; 4×4 upgrade if heavy snow.
             </p>
           </div>
         </>
