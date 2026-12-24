@@ -322,6 +322,14 @@ export function TripKitTab({
   const [activeDayIdx, setActiveDayIdx] = useState<number>(0);
   const [showPnrs, setShowPnrs] = useState<boolean>(false);
   const [copiedPnr, setCopiedPnr] = useState<string | null>(null);
+  const [pnrLegs, setPnrLegs] = useState<Record<string, "Going" | "Return">>(() => {
+    try {
+      const raw = localStorage.getItem("spiti_pnr_legs_v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const [sosTab, setSosTab] = useState<SosSubTab>("contacts");
   const [newItemText, setNewItemText] = useState("");
   const [copiedSos, setCopiedSos] = useState(false);
@@ -764,43 +772,70 @@ export function TripKitTab({
                 <span className="text-[10px] text-slate-400">Tap Live ↗ to check status</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
-                {GROUP_PNRS.map((pnr) => (
-                  <div
-                    key={pnr}
-                    className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] ${
-                      isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
-                    }`}
-                  >
-                    <span className="font-mono font-bold tabular-nums">{pnr}</span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await navigator.clipboard.writeText(pnr);
-                          setCopiedPnr(pnr);
-                          setTimeout(() => setCopiedPnr(null), 1500);
-                        }}
-                        aria-label={`Copy PNR ${pnr}`}
-                        className="rounded-md p-1 text-slate-400 hover:text-cyan-400"
-                      >
-                        {copiedPnr === pnr ? (
-                          <Check className="h-3 w-3 text-emerald-400" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                      </button>
-                      <a
-                        href={`https://www.confirmtkt.com/pnr-status/${pnr}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Check live status for PNR ${pnr}`}
-                        className="inline-flex items-center gap-0.5 rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-600 dark:text-cyan-300"
-                      >
-                        Live <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
+                {GROUP_PNRS.map((pnr) => {
+                  const leg = pnrLegs[pnr];
+                  return (
+                    <div
+                      key={pnr}
+                      className={`rounded-xl border px-2 py-1.5 text-[11px] space-y-1 ${
+                        isDark ? "border-slate-800 bg-slate-950/60" : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono font-bold tabular-nums">{pnr}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextLeg: "Going" | "Return" = leg === "Going" ? "Return" : "Going";
+                            const next: Record<string, "Going" | "Return"> = { ...pnrLegs, [pnr]: nextLeg };
+                            setPnrLegs(next);
+                            try {
+                              localStorage.setItem("spiti_pnr_legs_v1", JSON.stringify(next));
+                            } catch {
+                              // ignore
+                            }
+                          }}
+                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                            leg === "Going"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                              : leg === "Return"
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                              : "bg-slate-500/15 text-slate-400"
+                          }`}
+                        >
+                          {leg ?? "Tag Leg"}
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(pnr);
+                            setCopiedPnr(pnr);
+                            setTimeout(() => setCopiedPnr(null), 1500);
+                          }}
+                          aria-label={`Copy PNR ${pnr}`}
+                          className="rounded-md p-1 text-slate-400 hover:text-cyan-400"
+                        >
+                          {copiedPnr === pnr ? (
+                            <Check className="h-3 w-3 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                        <a
+                          href={`https://www.confirmtkt.com/pnr-status/${pnr}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Check live status for PNR ${pnr}`}
+                          className="inline-flex items-center gap-0.5 rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-600 dark:text-cyan-300"
+                        >
+                          Live <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
