@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Backpack,
-  BatteryCharging,
+  Camera,
   Check,
   Compass,
   Copy,
@@ -13,14 +13,23 @@ import {
   RotateCcw,
   ShieldAlert,
   Shirt,
-  Smartphone,
+  Snowflake,
+  Stethoscope,
   Trash2,
   Utensils,
   Wallet
 } from "lucide-react";
 
 type KitSection = "packing" | "route" | "sos";
-type PackingCategory = "wear" | "meds" | "docs" | "tech" | "snacks" | "pretrip";
+type PackingCategory =
+  | "wear"
+  | "warmth"
+  | "meds"
+  | "camera"
+  | "food"
+  | "docs"
+  | "pretrip";
+type SosSubTab = "contacts" | "medical" | "hacks";
 
 interface PackingItem {
   id: string;
@@ -30,57 +39,79 @@ interface PackingItem {
 }
 
 const DEFAULT_PACKING_ITEMS: PackingItem[] = [
-  // Wear (8)
-  { id: "w1", cat: "wear", label: "Thermal Top & Bottom (2x)" },
-  { id: "w2", cat: "wear", label: "Heavy Down / Puffer Jacket" },
-  { id: "w3", cat: "wear", label: "Fleece / Sweater Layer" },
-  { id: "w4", cat: "wear", label: "Waterproof Snow Gloves" },
-  { id: "w5", cat: "wear", label: "Woolen Socks (4+ pairs)" },
-  { id: "w6", cat: "wear", label: "Snow Boots / Grip Shoes" },
-  { id: "w7", cat: "wear", label: "Woolen Cap + Neck Gaiter" },
-  { id: "w8", cat: "wear", label: "UV400 Polarized Sunglasses" },
+  // 1. Clothes & Layering (12)
+  { id: "w1", cat: "wear", label: "Thermal Tops + Bottoms (3 pairs)" },
+  { id: "w2", cat: "wear", label: "Fleece Jacket / Woolen Pullover (2x)" },
+  { id: "w3", cat: "wear", label: "Heavy -15°C Down / Puffer Jacket" },
+  { id: "w4", cat: "wear", label: "Fleece-Lined / Windproof Trek Pants (2x)" },
+  { id: "w5", cat: "wear", label: "Underwear / Innerwear (8+ pairs)" },
+  { id: "w6", cat: "wear", label: "Woolen Socks (5x) + Cotton Inner Socks (5x)" },
+  { id: "w7", cat: "wear", label: "Waterproof Snow Boots (High-Grip)" },
+  { id: "w8", cat: "wear", label: "Inner Fleece + Outer Waterproof Gloves" },
+  { id: "w9", cat: "wear", label: "Woolen Beanie + Balaclava / Neck Gaiter" },
+  { id: "w10", cat: "wear", label: "UV400 Polarized Sunglasses (Snow Glare)" },
+  { id: "w11", cat: "wear", label: "Light Jacket (Delhi-Shimla Volvo AC)" },
+  { id: "w12", cat: "wear", label: "Homestay Slippers / Flip-Flops + Quick-Dry Towel" },
 
-  // Meds & AMS (8)
-  { id: "m1", cat: "meds", label: "Diamox (AMS Tablets)" },
-  { id: "m2", cat: "meds", label: "ORS / Electral Packets (6x)" },
-  { id: "m3", cat: "meds", label: "Paracetamol + Pain Relief" },
-  { id: "m4", cat: "meds", label: "Motion Sickness (Avomine)" },
-  { id: "m5", cat: "meds", label: "Lip Balm SPF + Cold Cream" },
-  { id: "m6", cat: "meds", label: "Sunscreen SPF 50+" },
-  { id: "m7", cat: "meds", label: "Band-Aids & Blister Tape" },
-  { id: "m8", cat: "meds", label: "Pulse Oximeter (Group)" },
+  // 2. Warmth & Skin Care (8)
+  { id: "wm1", cat: "warmth", label: "Chemical Hand Warmers (6–8 pairs)" },
+  { id: "wm2", cat: "warmth", label: "Chemical Toe / Foot Warmers (4 pairs)" },
+  { id: "wm3", cat: "warmth", label: "Heavy Moisturizer / Cold Cream + Vaseline" },
+  { id: "wm4", cat: "warmth", label: "Sunscreen SPF 50+ PA+++ (High UV)" },
+  { id: "wm5", cat: "warmth", label: "SPF Lip Balm (Apply every 2 hrs)" },
+  { id: "wm6", cat: "warmth", label: "Pocket Tissues + Toilet Paper Roll" },
+  { id: "wm7", cat: "warmth", label: "Wet Wipes (No-water morning wash)" },
+  { id: "wm8", cat: "warmth", label: "Hand Sanitizer + Small Hot Water Bag" },
 
-  // Docs & Money (6)
-  { id: "d1", cat: "docs", label: "Original Aadhaar / Govt ID" },
-  { id: "d2", cat: "docs", label: "2x ID Photocopies + Photos" },
-  { id: "d3", cat: "docs", label: "Cash ₹6k–₹8k (₹100/₹500)" },
-  { id: "d4", cat: "docs", label: "Debit / ATM Card" },
-  { id: "d5", cat: "docs", label: "Train / Flight Tickets PDF" },
-  { id: "d6", cat: "docs", label: "Hotel & Permit Confirmations" },
+  // 3. Medicines & AMS Kit (10)
+  { id: "m1", cat: "meds", label: "Diamox 250mg (AMS — consult doc)" },
+  { id: "m2", cat: "meds", label: "Dolo 650 / Paracetamol (Fever/Headache)" },
+  { id: "m3", cat: "meds", label: "Avomine / Ondem (Ka Loops Motion Sickness)" },
+  { id: "m4", cat: "meds", label: "Combiflam / Ibuprofen (Body Pain)" },
+  { id: "m5", cat: "meds", label: "ORS / Electral Packets (8–10x)" },
+  { id: "m6", cat: "meds", label: "Digene / Pan-40 (Acidity / Heavy Food)" },
+  { id: "m7", cat: "meds", label: "Norflox-TZ + Loperamide (Stomach)" },
+  { id: "m8", cat: "meds", label: "Otrivin Nasal Spray + Strepsils (Dry Air)" },
+  { id: "m9", cat: "meds", label: "Band-Aids, Blister Tape & Volini Spray" },
+  { id: "m10", cat: "meds", label: "Pulse Oximeter (Group SpO2 Check)" },
 
-  // Tech & Cold (6)
-  { id: "t1", cat: "tech", label: "20,000mAh Powerbank" },
-  { id: "t2", cat: "tech", label: "Fast Charger + Cables" },
-  { id: "t3", cat: "tech", label: "Offline Google Maps Saved" },
-  { id: "t4", cat: "tech", label: "Small Torch / Headlamp" },
-  { id: "t5", cat: "tech", label: "Earphones + Tripod" },
-  { id: "t6", cat: "tech", label: "Zip-Lock Bags (Phone/Dry)" },
+  // 4. Camera, GoPro & Tech (10)
+  { id: "c1", cat: "camera", label: "GoPro + Chest / Helmet / Stick Mount" },
+  { id: "c2", cat: "camera", label: "GoPro Extra Enduro Batteries (Cold-rated)" },
+  { id: "c3", cat: "camera", label: "DSLR / Mirrorless + Extra Camera Battery" },
+  { id: "c4", cat: "camera", label: "High-Speed SD Cards (128GB+ x2)" },
+  { id: "c5", cat: "camera", label: "20,000mAh Powerbank (Keep warm!)" },
+  { id: "c6", cat: "camera", label: "Multi-Plug Spike / Extension (1 socket rooms)" },
+  { id: "c7", cat: "camera", label: "Phone + Camera Fast Chargers & Cables" },
+  { id: "c8", cat: "camera", label: "Zip-Lock Bags (Prevent Lens Condensation)" },
+  { id: "c9", cat: "camera", label: "Microfiber Lens Cloth + Tripod" },
+  { id: "c10", cat: "camera", label: "Headlamp / Torch + Earphones + Neck Pillow" },
 
-  // Snacks (6)
-  { id: "s1", cat: "snacks", label: "Dry Fruits & Trail Mix" },
-  { id: "s2", cat: "snacks", label: "Protein / Energy Bars" },
-  { id: "s3", cat: "snacks", label: "Chocolates / Glucose" },
-  { id: "s4", cat: "snacks", label: "Instant Coffee / Tea Sachets" },
-  { id: "s5", cat: "snacks", label: "Insulated Thermos Flask" },
-  { id: "s6", cat: "snacks", label: "Wet Wipes & Sanitizer" },
+  // 5. Tiffin & Transit Food (8)
+  { id: "f1", cat: "food", label: "Mumbai → Delhi Tiffin (Thepla/Puri/Sabzi)" },
+  { id: "f2", cat: "food", label: "Delhi → Mumbai Return Tiffin / Dry Snacks" },
+  { id: "f3", cat: "food", label: "Dry Snacks (Chakli, Sev, Khakhra, Bhakarwadi)" },
+  { id: "f4", cat: "food", label: "Mixed Dry Fruits (Almonds, Cashews, Raisins)" },
+  { id: "f5", cat: "food", label: "Protein / Energy Bars + Chocolates (6–8x)" },
+  { id: "f6", cat: "food", label: "Instant Coffee / Tea / Cup-Noodles" },
+  { id: "f7", cat: "food", label: "Glucon-D / Tang + Candy (Altitude Sugar)" },
+  { id: "f8", cat: "food", label: "Insulated Thermos Flask (1L Hot Water)" },
 
-  // Pre-Trip To-Do (6)
-  { id: "p1", cat: "pretrip", label: "Download Offline Spiti Map" },
-  { id: "p2", cat: "pretrip", label: "Enable International/UPI PIN" },
-  { id: "p3", cat: "pretrip", label: "Inform Family (Low Network)" },
-  { id: "p4", cat: "pretrip", label: "Save Spiti App to Home Screen" },
-  { id: "p5", cat: "pretrip", label: "Check Kaza (-15°C) Forecast" },
-  { id: "p6", cat: "pretrip", label: "Withdraw Cash Before Shimla" }
+  // 6. Docs, Permits & Cash (6)
+  { id: "d1", cat: "docs", label: "Original Aadhaar / Govt Photo ID" },
+  { id: "d2", cat: "docs", label: "3x ID Photocopies + 4 Passport Photos (ILP)" },
+  { id: "d3", cat: "docs", label: "Cash ₹8k–₹10k (₹100/₹200/₹500 + 4x4 buffer)" },
+  { id: "d4", cat: "docs", label: "Debit/ATM Card + Offline UPI PIN Ready" },
+  { id: "d5", cat: "docs", label: "Mumbai↔Delhi Train/Flight + WanderOn PDF" },
+  { id: "d6", cat: "docs", label: "Travel Insurance + Emergency Contacts Note" },
+
+  // 7. Pre-Trip To-Do (6)
+  { id: "p1", cat: "pretrip", label: "Reach Delhi before 4 PM (Day 00 Volvo)" },
+  { id: "p2", cat: "pretrip", label: "Book Delhi Return after 2 PM (Day 08)" },
+  { id: "p3", cat: "pretrip", label: "Download Offline Google Maps (Shimla–Kaza)" },
+  { id: "p4", cat: "pretrip", label: "Download Spotify Playlists & Movies Offline" },
+  { id: "p5", cat: "pretrip", label: "Save Spiti App to Home Screen & Sync" },
+  { id: "p6", cat: "pretrip", label: "Inform Family (No Signal Beyond Pooh/Kaza)" }
 ];
 
 const PACKING_CATS: Array<{
@@ -88,28 +119,131 @@ const PACKING_CATS: Array<{
   label: string;
   Icon: typeof Shirt;
 }> = [
-  { id: "wear", label: "Wear", Icon: Shirt },
-  { id: "meds", label: "Meds/AMS", Icon: HeartPulse },
+  { id: "wear", label: "Clothes", Icon: Shirt },
+  { id: "warmth", label: "Warmth", Icon: Snowflake },
+  { id: "meds", label: "Meds", Icon: HeartPulse },
+  { id: "camera", label: "Cam/Tech", Icon: Camera },
+  { id: "food", label: "Tiffin/Food", Icon: Utensils },
   { id: "docs", label: "Docs & ₹", Icon: Wallet },
-  { id: "tech", label: "Tech", Icon: Smartphone },
-  { id: "snacks", label: "Snacks", Icon: Utensils },
   { id: "pretrip", label: "Pre-Trip", Icon: Compass }
 ];
 
-const SPITI_STOPS = [
-  { name: "Shimla", alt: "2,276m", signal: "All 4G/5G", note: "Last big city ATMs & gear", warn: false },
-  { name: "Kalpa / Peo", alt: "2,960m", signal: "Jio / Airtel", note: "Last reliable ATM (Reckong Peo)", warn: false },
-  { name: "Nako", alt: "3,625m", signal: "Jio / BSNL", note: "First high-altitude AMS zone", warn: true },
-  { name: "Tabo", alt: "3,280m", signal: "Jio / BSNL", note: "Monastery stop, cold nights", warn: false },
-  { name: "Kaza", alt: "3,800m", signal: "Jio / BSNL", note: "Base camp • ATM often empty", warn: true },
-  { name: "Komic / Hikkim", alt: "4,587m", signal: "No Signal", note: "Extreme cold (-15°C) • Stay warm", warn: true }
+interface ItineraryDay {
+  day: string;
+  title: string;
+  stay: string;
+  alt: string;
+  signal: string;
+  meals: string;
+  highlights: string;
+  tip: string;
+  warn?: boolean;
+}
+
+const ITINERARY_DAYS: ItineraryDay[] = [
+  {
+    day: "D0",
+    title: "Day 00 • Delhi → Shimla",
+    stay: "Overnight Volvo",
+    alt: "216m → 2,276m",
+    signal: "All 4G/5G",
+    meals: "Self (Reach Delhi <4 PM)",
+    highlights: "Board overnight Volvo from Delhi; climbs through Punjab into Himachal hills.",
+    tip: "Keep light jacket, neck pillow & water bottle handy; bus AC gets cold climbing up."
+  },
+  {
+    day: "D1",
+    title: "Day 01 • Shimla → Rampur",
+    stay: "Rampur",
+    alt: "1,005m (Sutlej Valley)",
+    signal: "All 4G/5G",
+    meals: "Dinner Included (Lunch self)",
+    highlights: "Morning arrival in Shimla, pine forests, Sutlej river valley, apple orchards, local market.",
+    tip: "Last easy-altitude day — drink 3L+ water & withdraw any remaining cash before tomorrow!"
+  },
+  {
+    day: "D2",
+    title: "Day 02 • Rampur → Nako → Tabo",
+    stay: "Tabo",
+    alt: "3,625m (Nako) → 3,280m",
+    signal: "Jio / BSNL (Patchy)",
+    meals: "Breakfast + Dinner",
+    highlights: "Sumdo border entry, frozen Nako Lake + prayer wheels, Nako village, sharp Ka Loops hairpins.",
+    tip: "Take Avomine 30m before Ka Loops! First high-altitude day — walk slow & sip ORS.",
+    warn: true
+  },
+  {
+    day: "D3",
+    title: "Day 03 • Tabo → Dhankar → Kaza",
+    stay: "Kaza",
+    alt: "3,890m (Dhankar) → 3,800m",
+    signal: "Jio / BSNL only",
+    meals: "Breakfast + Dinner",
+    highlights: "996 AD Tabo Monastery, Dhankar cliffside fort (Spiti-Pin confluence), frozen Lingti Waterfall.",
+    tip: "Lingti ice-fall path is slick with packed snow — wear high-grip snow boots & take slow steps.",
+    warn: true
+  },
+  {
+    day: "D4",
+    title: "Day 04 • Key → Chicham → Kibber",
+    stay: "Kaza",
+    alt: "4,166m – 4,270m",
+    signal: "Jio/BSNL (Kaza) • None at Kibber",
+    meals: "Breakfast + Dinner",
+    highlights: "Key Monastery murals & roof view, Chicham Bridge (Asia's highest), Kibber snow leopard & blue sheep.",
+    tip: "Keep GoPro/camera batteries inside jacket pockets so -10°C wind doesn't drain them.",
+    warn: true
+  },
+  {
+    day: "D5",
+    title: "Day 05 • Langza → Komic → Hikkim",
+    stay: "Kaza",
+    alt: "4,400m – 4,587m (Highest!)",
+    signal: "No Signal on Plateau",
+    meals: "Breakfast + Dinner",
+    highlights: "Langza fossils & Golden Buddha (4,400m), Komic highest village, Hikkim World's Highest Post Office.",
+    tip: "Coldest day (-15°C)! Use hand & toe warmers, carry postcards & pens, watch for AMS headache.",
+    warn: true
+  },
+  {
+    day: "D6",
+    title: "Day 06 • Kaza → Pooh → Kalpa",
+    stay: "Kalpa",
+    alt: "3,800m → 2,960m",
+    signal: "Jio / Airtel returns",
+    meals: "Breakfast + Dinner",
+    highlights: "Drive back along Spiti River via Pooh & Kinnaur pine forests; Kinnaur Kailash golden sunset.",
+    tip: "Altitude drops fast — thicker air & warmer evening! Great night to back up photos."
+  },
+  {
+    day: "D7",
+    title: "Day 07 • Kalpa → Shimla → Delhi",
+    stay: "Overnight Volvo",
+    alt: "2,960m → 2,276m → Plains",
+    signal: "All 4G/5G",
+    meals: "Breakfast (Mall Rd self)",
+    highlights: "Kinnaur pine drive to Shimla, evening Mall Road stroll, board overnight Volvo to Delhi.",
+    tip: "Grab hot dinner/snacks on Mall Road before the long overnight bus stretch to Delhi."
+  },
+  {
+    day: "D8",
+    title: "Day 08 • Delhi (~8 AM) → Mumbai",
+    stay: "Trip Ends",
+    alt: "216m",
+    signal: "All 4G/5G",
+    meals: "Self (Pack return tiffin)",
+    highlights: "Reach Delhi around 8 AM with full memory cards! Book Mumbai flight/train post 2 PM.",
+    tip: "Keep original ID handy, stretch legs off the bus, and settle final balances in the app!"
+  }
 ];
 
 const EMERGENCY_NUMBERS = [
+  { label: "WanderOn Captain/Desk", num: "+919090403075" },
   { label: "HP Police / SOS", num: "112" },
   { label: "Ambulance", num: "108" },
-  { label: "Kaza Hospital", num: "01906222244" },
-  { label: "Peo Hospital", num: "01786222244" }
+  { label: "Kaza CHC Hospital", num: "01906222244" },
+  { label: "Reckong Peo Hospital", num: "01786222244" },
+  { label: "Spiti Disaster Helpline", num: "1077" }
 ];
 
 interface TripKitTabProps {
@@ -121,10 +255,12 @@ interface TripKitTabProps {
 export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTabProps) {
   const [section, setSection] = useState<KitSection>("packing");
   const [activeCat, setActiveCat] = useState<PackingCategory>("wear");
+  const [activeDayIdx, setActiveDayIdx] = useState<number>(2);
+  const [sosTab, setSosTab] = useState<SosSubTab>("contacts");
   const [newItemText, setNewItemText] = useState("");
   const [copiedSos, setCopiedSos] = useState(false);
 
-  const storageKey = `spiti_tripkit_v1_${currentUserId}`;
+  const storageKey = `spiti_tripkit_v2_${currentUserId}`;
 
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
   const [customItems, setCustomItems] = useState<PackingItem[]>([]);
@@ -206,7 +342,7 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
 
   async function handleCopyCheckIn() {
     const firstName = currentUserName.split(" ")[0];
-    const msg = `Hey! ${firstName} here — our Winter Spiti group is safe and on schedule. Mobile network is patchy beyond Pooh/Kaza, so we'll message again once we hit strong signal!`;
+    const msg = `Hey! ${firstName} here — our Winter Spiti group is safe and on schedule. Mobile network is very patchy between Nako, Tabo & Kaza, so we'll message again once we hit strong signal in Kalpa/Shimla!`;
     try {
       await navigator.clipboard.writeText(msg);
       setCopiedSos(true);
@@ -220,8 +356,10 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
     ? "border-slate-800/80 bg-slate-900/60"
     : "border-slate-200 bg-white shadow-sm";
 
+  const selectedDay = ITINERARY_DAYS[activeDayIdx] ?? ITINERARY_DAYS[0];
+
   return (
-    <div className="space-y-3 pb-2">
+    <div className="space-y-2.5 pb-2">
       {/* Top 3-Way Segmented Switcher */}
       <div
         className={`grid grid-cols-3 gap-1 rounded-2xl border p-1 ${
@@ -232,7 +370,7 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
           [
             { id: "packing", label: "Packing", Icon: Backpack },
             { id: "route", label: "Route & AMS", Icon: Compass },
-            { id: "sos", label: "SOS & Tips", Icon: ShieldAlert }
+            { id: "sos", label: "SOS & Meds", Icon: ShieldAlert }
           ] as const
         ).map(({ id, label, Icon }) => (
           <button
@@ -255,14 +393,13 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
         ))}
       </div>
 
-      {/* SECTION 1: ZERO-SCROLL PACKING CHECKLIST */}
+      {/* SECTION 1: HYPER-DETAILED PACKING CHECKLIST (ZERO-SCROLL VIA CATEGORY PILLS) */}
       {section === "packing" && (
         <>
-          {/* Progress Header */}
           <div className={`rounded-2xl border p-3 ${cardBg}`}>
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold">
-                {currentUserName.split(" ")[0]}&apos;s Bag:{" "}
+                {currentUserName.split(" ")[0]}&apos;s Spiti Bag:{" "}
                 <span className="text-cyan-600 dark:text-cyan-400 tabular-nums">
                   {doneCount}/{totalCount} Ready ({pct}%)
                 </span>
@@ -277,15 +414,15 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
                 </button>
               )}
             </div>
-            <div className={`mt-2 h-2 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+            <div className={`mt-1.5 h-2 w-full overflow-hidden rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
               <div
                 className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all"
                 style={{ width: `${pct}%` }}
               />
             </div>
 
-            {/* 6 Category Pills (3x2 Grid — Zero Scroll) */}
-            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+            {/* 7 Category Pills (4 + 3 compact flex/grid — Zero Scroll) */}
+            <div className="mt-2.5 grid grid-cols-4 gap-1">
               {PACKING_CATS.map(({ id, label, Icon }) => {
                 const catItems = allItems.filter((i) => i.cat === id);
                 const catDone = catItems.filter((i) => checkedIds[i.id]).length;
@@ -296,7 +433,7 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
                     key={id}
                     type="button"
                     onClick={() => setActiveCat(id)}
-                    className={`flex items-center justify-between rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                    className={`flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-[10px] font-semibold transition active:scale-95 ${
                       active
                         ? isDark
                           ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
@@ -311,9 +448,9 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
                       <span className="truncate">{label}</span>
                     </span>
                     <span
-                      className={`ml-1 shrink-0 text-[10px] tabular-nums ${
+                      className={`text-[9px] tabular-nums ${
                         allDone
-                          ? "text-emerald-400 font-bold"
+                          ? "font-bold text-emerald-400"
                           : active
                           ? "opacity-90"
                           : "text-slate-400"
@@ -327,15 +464,15 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
             </div>
           </div>
 
-          {/* Active Category Items (2-Col Compact Grid — Fits Without Scroll) */}
-          <div className={`rounded-2xl border p-3 ${cardBg}`}>
+          {/* Active Category Items (2-Col Compact Grid) */}
+          <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
             <div className="grid grid-cols-2 gap-1.5">
               {visibleItems.map((item) => {
                 const checked = Boolean(checkedIds[item.id]);
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-2 text-[11px] transition ${
+                    className={`flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] leading-tight transition ${
                       checked
                         ? isDark
                           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
@@ -359,7 +496,7 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
                       >
                         {checked && <Check className="h-3 w-3 stroke-[3]" />}
                       </span>
-                      <span className={`truncate font-medium ${checked ? "line-through opacity-75" : ""}`}>
+                      <span className={`line-clamp-2 font-medium ${checked ? "line-through opacity-75" : ""}`}>
                         {item.label}
                       </span>
                     </button>
@@ -378,14 +515,13 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
               })}
             </div>
 
-            {/* Quick Add Custom Item */}
-            <form onSubmit={handleAddCustom} className="mt-2.5 flex gap-1.5">
+            <form onSubmit={handleAddCustom} className="mt-2 flex gap-1.5">
               <input
                 type="text"
                 placeholder={`Add custom ${PACKING_CATS.find((c) => c.id === activeCat)?.label} item...`}
                 value={newItemText}
                 onChange={(e) => setNewItemText(e.target.value)}
-                className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${
+                className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${
                   isDark
                     ? "border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500"
                     : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500"
@@ -394,7 +530,7 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
               <button
                 type="submit"
                 disabled={!newItemText.trim()}
-                className="inline-flex items-center gap-1 rounded-xl bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" /> Add
               </button>
@@ -403,99 +539,205 @@ export function TripKitTab({ currentUserId, currentUserName, isDark }: TripKitTa
         </>
       )}
 
-      {/* SECTION 2: WINTER SPITI ROUTE, ALTITUDE & NETWORK MAP */}
+      {/* SECTION 2: EXACT WANDERON DAY 00–08 ROUTE & AMS */}
       {section === "route" && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            {SPITI_STOPS.map((stop) => (
-              <div key={stop.name} className={`rounded-2xl border p-2.5 ${cardBg}`}>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 truncate text-xs font-bold">
-                    <MapPin className={`h-3 w-3 shrink-0 ${stop.warn ? "text-amber-400" : "text-cyan-400"}`} />
-                    {stop.name}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums ${
-                      stop.warn
-                        ? "bg-amber-500/15 text-amber-500 dark:text-amber-300"
-                        : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"
+          <div className={`rounded-2xl border p-2.5 ${cardBg}`}>
+            <div className="mb-1.5 flex items-center justify-between text-[11px]">
+              <span className="font-bold uppercase tracking-wider text-slate-400">
+                Tap Day (00 → 08)
+              </span>
+              <span className="font-semibold text-cyan-600 dark:text-cyan-400">
+                Stay: {selectedDay.stay}
+              </span>
+            </div>
+            <div className="grid grid-cols-9 gap-1">
+              {ITINERARY_DAYS.map((d, idx) => {
+                const active = idx === activeDayIdx;
+                return (
+                  <button
+                    key={d.day}
+                    type="button"
+                    onClick={() => setActiveDayIdx(idx)}
+                    className={`rounded-xl border py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                      active
+                        ? "border-cyan-400 bg-cyan-500/20 text-cyan-600 dark:text-cyan-300"
+                        : d.warn
+                        ? isDark
+                          ? "border-amber-500/30 bg-amber-500/5 text-amber-300"
+                          : "border-amber-300 bg-amber-50 text-amber-800"
+                        : isDark
+                        ? "border-slate-800 bg-slate-950/50 text-slate-400"
+                        : "border-slate-200 bg-slate-50 text-slate-600"
                     }`}
                   >
-                    {stop.alt}
-                  </span>
-                </div>
-                <div className={`mt-1 text-[10px] font-semibold ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>
-                  Signal: {stop.signal}
-                </div>
-                <div className={`mt-0.5 text-[10px] leading-tight ${isDark ? "text-slate-400" : "text-slate-600"}`}>
-                  {stop.note}
-                </div>
-              </div>
-            ))}
+                    {d.day}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* AMS Quick Protocol */}
-          <div className={`rounded-2xl border p-3 ${isDark ? "border-amber-500/30 bg-amber-500/10" : "border-amber-300 bg-amber-50"}`}>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>AMS (Altitude Sickness) Golden Rules</span>
+          <div className={`rounded-2xl border p-3.5 space-y-2.5 ${cardBg}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-extrabold">
+                  <MapPin className={`h-4 w-4 shrink-0 ${selectedDay.warn ? "text-amber-400" : "text-cyan-400"}`} />
+                  {selectedDay.title}
+                </h3>
+                <p className={`mt-0.5 text-[11px] font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                  {selectedDay.alt} • {selectedDay.meals}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  selectedDay.warn
+                    ? "bg-amber-500/15 text-amber-500 dark:text-amber-300"
+                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                }`}
+              >
+                {selectedDay.signal}
+              </span>
             </div>
-            <ul className={`mt-1.5 space-y-1 text-[11px] ${isDark ? "text-amber-100/90" : "text-amber-950"}`}>
-              <li>• Drink 3–4L water/day + ORS; avoid alcohol above 3,000m.</li>
-              <li>• Walk slow in Nako &amp; Kaza; rest on arrival day.</li>
-              <li>• Severe headache + nausea + dizziness = descend immediately.</li>
-            </ul>
+
+            <div className={`rounded-xl border p-2.5 text-xs ${isDark ? "border-slate-800 bg-slate-950/50 text-slate-200" : "border-slate-200 bg-slate-50 text-slate-800"}`}>
+              <span className="font-bold text-cyan-600 dark:text-cyan-400">Plan: </span>
+              {selectedDay.highlights}
+            </div>
+
+            <div className={`rounded-xl border p-2.5 text-xs ${isDark ? "border-amber-500/30 bg-amber-500/10 text-amber-100" : "border-amber-300 bg-amber-50 text-amber-950"}`}>
+              <span className="font-bold">Pro Tip: </span>
+              {selectedDay.tip}
+            </div>
+          </div>
+
+          {/* Package Inclusions Reminder */}
+          <div className={`rounded-2xl border p-3 text-[11px] ${cardBg}`}>
+            <div className="font-bold text-emerald-600 dark:text-emerald-400">
+              WanderOn Stack: 12 Meals + Volvo + ILP + 24×7 Oxygen
+            </div>
+            <p className={`mt-0.5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+              Excludes: Highway lunches/water, monastery entry/camera fees, and 4×4 upgrade if heavy snow blocks Tempo Traveller.
+            </p>
           </div>
         </>
       )}
 
-      {/* SECTION 3: OFFLINE SOS & WINTER SURVIVAL TIPS */}
+      {/* SECTION 3: SOS, MEDICINE PROTOCOL & WINTER SURVIVAL */}
       {section === "sos" && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            {EMERGENCY_NUMBERS.map((em) => (
-              <a
-                key={em.label}
-                href={`tel:${em.num}`}
-                className={`flex items-center justify-between rounded-2xl border p-3 transition active:scale-95 ${cardBg}`}
+          <div className={`grid grid-cols-3 gap-1 rounded-xl p-1 ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
+            {(
+              [
+                { id: "contacts", label: "SOS Numbers" },
+                { id: "medical", label: "If Sick / AMS" },
+                { id: "hacks", label: "Winter & Food" }
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSosTab(t.id)}
+                className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
+                  sosTab === t.id
+                    ? isDark
+                      ? "bg-slate-800 text-cyan-300"
+                      : "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-400"
+                }`}
               >
-                <div className="min-w-0">
-                  <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {em.label}
-                  </div>
-                  <div className="mt-0.5 text-sm font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
-                    {em.num}
-                  </div>
-                </div>
-                <Phone className="h-4 w-4 shrink-0 text-rose-500" />
-              </a>
+                {t.label}
+              </button>
             ))}
           </div>
 
-          <div className={`rounded-2xl border p-3 space-y-2 ${cardBg}`}>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-cyan-600 dark:text-cyan-300">
-              <BatteryCharging className="h-4 w-4" />
-              <span>-15°C Winter Spiti Survival Hacks</span>
-            </div>
-            <div className={`space-y-1.5 text-[11px] ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-              <p><strong>1. Battery Freeze:</strong> Sleep with your phone &amp; powerbank inside your jacket/blanket — cold drains Li-ion fast.</p>
-              <p><strong>2. Cash &amp; ATMs:</strong> Kaza ATM often has no cash or power in winter. Carry ₹6k–₹8k cash from Shimla/Reckong Peo.</p>
-              <p><strong>3. Frozen Water:</strong> Homestay pipes freeze overnight; use bucket hot water &amp; keep wet wipes handy.</p>
-            </div>
-          </div>
+          {sosTab === "contacts" && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                {EMERGENCY_NUMBERS.map((em) => (
+                  <a
+                    key={em.label}
+                    href={`tel:${em.num}`}
+                    className={`flex items-center justify-between rounded-2xl border p-2.5 transition active:scale-95 ${cardBg}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {em.label}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
+                        {em.num}
+                      </div>
+                    </div>
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                  </a>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCheckIn}
+                className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-bold transition active:scale-[0.99] ${
+                  isDark
+                    ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950"
+                    : "bg-slate-900 text-white"
+                }`}
+              >
+                <Copy className="h-4 w-4" />
+                {copiedSos ? "Copied Check-In Message!" : "Copy Family Check-In Message"}
+              </button>
+            </>
+          )}
 
-          <button
-            type="button"
-            onClick={handleCopyCheckIn}
-            className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-bold transition active:scale-[0.99] ${
-              isDark
-                ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950"
-                : "bg-slate-900 text-white"
-            }`}
-          >
-            <Copy className="h-4 w-4" />
-            {copiedSos ? "Copied Check-In Message!" : "Copy Family Check-In Message"}
-          </button>
+          {sosTab === "medical" && (
+            <div className="space-y-2">
+              <div className={`rounded-2xl border p-3 ${isDark ? "border-amber-500/30 bg-amber-500/10" : "border-amber-300 bg-amber-50"}`}>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>Mild AMS (Headache, Mild Nausea, Fatigue)</span>
+                </div>
+                <p className={`mt-1 text-[11px] ${isDark ? "text-amber-100/90" : "text-amber-950"}`}>
+                  Stop ascending, drink 1L water + <strong>ORS</strong>, rest warm, take <strong>Dolo 650</strong> (headache) or prescribed <strong>Diamox 250mg</strong>, check SpO2 on oximeter.
+                </p>
+              </div>
+
+              <div className={`rounded-2xl border p-3 ${isDark ? "border-rose-500/30 bg-rose-500/10" : "border-rose-300 bg-rose-50"}`}>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-300">
+                  <Stethoscope className="h-4 w-4 shrink-0" />
+                  <span>Severe AMS / SpO2 &lt; 75% (Emergency!)</span>
+                </div>
+                <p className={`mt-1 text-[11px] ${isDark ? "text-rose-100/90" : "text-rose-950"}`}>
+                  Alert Team Captain immediately! Use <strong>24×7 Vehicle Oxygen Cylinder</strong> and <strong>DESCEND at once</strong> (Kaza → Tabo/Peo). Never sleep higher with severe symptoms.
+                </p>
+              </div>
+
+              <div className={`rounded-2xl border p-3 text-[11px] ${cardBg}`}>
+                <div className="font-bold text-cyan-600 dark:text-cyan-400">Quick Symptom Meds</div>
+                <p className={`mt-1 ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                  <strong>Ka Loops Vomiting:</strong> Avomine 30m before drive • <strong>Loose Motion:</strong> Norflox-TZ + ORS • <strong>Dry Nose Bleed:</strong> Otrivin / Vaseline inside nostrils.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {sosTab === "hacks" && (
+            <div className="space-y-2">
+              <div className={`rounded-2xl border p-3 space-y-1.5 text-[11px] ${cardBg}`}>
+                <div className="font-bold text-cyan-600 dark:text-cyan-300">-15°C Tech &amp; Cash Hacks</div>
+                <p><strong>1. Battery Freeze:</strong> Sleep with phone, GoPro batteries &amp; powerbank inside your sleeping bag/jacket.</p>
+                <p><strong>2. Lens Fog:</strong> Put camera in a sealed zip-lock bag before entering warm rooms from -10°C outdoors.</p>
+                <p><strong>3. 4×4 &amp; Cash:</strong> Carry ₹3k–₹4k extra cash in case snow forces a 4×4 upgrade over Tempo Traveller.</p>
+              </div>
+
+              <div className={`rounded-2xl border p-3 text-[11px] ${cardBg}`}>
+                <div className="font-bold text-emerald-600 dark:text-emerald-400">Must-Try Local Spiti Food</div>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                  <div><strong>Thukpa:</strong> Hot noodle soup</div>
+                  <div><strong>Siddu:</strong> Stuffed steamed bread</div>
+                  <div><strong>Tingmo:</strong> Fluffy bun + curry</div>
+                  <div><strong>Churpe:</strong> Traditional yak cheese</div>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
