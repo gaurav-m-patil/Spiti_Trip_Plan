@@ -11,6 +11,7 @@ import {
   addKittyContribution,
   addSettlement,
   makeDocId,
+  recordUnifiedSettlementBatch,
   removeCollectionPayment,
   removeExpense,
   removeKittyContribution,
@@ -24,7 +25,7 @@ import {
   type TripStoreSnapshot
 } from "./lib/firebase";
 import { allocateUnifiedSettlement, computeMemberBalances, computeTripCollections, simplifyDebts } from "./lib/settlement";
-import type { ActiveTab, ExpenseDoc, PaymentMode, TripCollectionDoc, TripMetaDoc } from "./types/trip";
+import type { ActiveTab, ExpenseDoc, PaymentMode, SettlementDoc, TripCollectionDoc, TripMetaDoc } from "./types/trip";
 
 const BalancesTab = lazy(() =>
   import("./components/BalancesTab").then((m) => ({ default: m.BalancesTab }))
@@ -263,30 +264,42 @@ export function App() {
         poolStatuses: poolSummary.statuses,
         organizerId: "m1"
       });
-      if (poolCollectionPaise > 0) {
-        await handleAddCollection({
-          memberId: params.fromMemberId,
-          amountPaise: poolCollectionPaise,
-          paymentMode: params.paymentMode,
-          note: "Settled via Unified Balances",
-          date: today
-        });
-      }
-      if (tripSettlementPaise > 0) {
-        await addSettlement({
-          id: makeDocId("stl"),
-          docType: "settlement",
-          fromMemberId: params.fromMemberId,
-          toMemberId: params.toMemberId,
-          amountPaise: tripSettlementPaise,
-          paymentMode: params.paymentMode,
-          loggedBy: activeMember.id,
-          note: params.note,
-          date: today,
-          createdAt: now,
-          updatedAt: now
-        });
-      }
+      const collectionEntry: TripCollectionDoc | undefined =
+        poolCollectionPaise > 0
+          ? {
+              id: makeDocId("col"),
+              docType: "collection",
+              memberId: params.fromMemberId,
+              amountPaise: poolCollectionPaise,
+              paymentMode: params.paymentMode,
+              note: "Settled via Unified Balances",
+              date: today,
+              createdAt: now,
+              updatedAt: now
+            }
+          : undefined;
+      const settlementEntry: SettlementDoc | undefined =
+        tripSettlementPaise > 0
+          ? {
+              id: makeDocId("stl"),
+              docType: "settlement",
+              fromMemberId: params.fromMemberId,
+              toMemberId: params.toMemberId,
+              amountPaise: tripSettlementPaise,
+              paymentMode: params.paymentMode,
+              loggedBy: activeMember.id,
+              note: params.note,
+              date: today,
+              createdAt: now,
+              updatedAt: now
+            }
+          : undefined;
+      setStore((prev) => ({
+        ...prev,
+        collections: collectionEntry ? [collectionEntry, ...prev.collections] : prev.collections,
+        settlements: settlementEntry ? [settlementEntry, ...prev.settlements] : prev.settlements
+      }));
+      await recordUnifiedSettlementBatch({ collectionEntry, settlementEntry });
       showToast(`Settled ${formatINR(params.amountPaise)}`);
       return;
     }

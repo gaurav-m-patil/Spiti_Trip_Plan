@@ -2,6 +2,7 @@ import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocFromServer,
   initializeFirestore,
@@ -9,6 +10,8 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   setDoc,
+  updateDoc,
+  writeBatch,
   type Firestore,
   type Unsubscribe
 } from "firebase/firestore";
@@ -455,25 +458,22 @@ export async function updateSharedGearInMeta(
   const task = metaWriteQueue
     .catch(() => {})
     .then(async () => {
-      const latestLocal = loadLocalCache().meta;
-      let base = latestLocal;
-      if (db && (typeof navigator === "undefined" || navigator.onLine)) {
-        try {
-          const serverSnap = await getDocFromServer(doc(db, COLLECTION_NAME, META_DOC_ID));
-          if (serverSnap.exists()) {
-            const srv = normalizeMeta(serverSnap.data());
-            if ((srv.updatedAt || "") > (latestLocal.updatedAt || "")) {
-              base = srv;
-            }
-          }
-        } catch {
-          // Offline: fall back to cached meta
-        }
+      if (!db) return loadLocalCache().meta;
+      quotaWrites += 1;
+      const now = new Date().toISOString();
+      try {
+        await updateDoc(doc(db, COLLECTION_NAME, META_DOC_ID), {
+          [`sharedGear.${gearId}`]: memberId ? memberId : deleteField(),
+          updatedAt: now
+        });
+        lastCloudWriteError = false;
+      } catch (err) {
+        lastCloudWriteError = true;
+        console.warn(`[SpitiDB] Gear sync deferred for ${gearId}:`, err);
+      } finally {
+        emitCurrentLocalState();
       }
-      const next = applyPatch(base);
-      saveLocalCache({ ...loadLocalCache(), meta: next });
-      await syncSet(META_DOC_ID, next as unknown as Record<string, unknown>, true);
-      return next;
+      return loadLocalCache().meta;
     });
 
   metaWriteQueue = task;
@@ -564,6 +564,52 @@ export async function addCollectionPayment(entry: TripCollectionDoc): Promise<vo
   emitCurrentLocalState();
 
   await syncSet(payload.id, payload as unknown as Record<string, unknown>);
+}
+
+export async function recordUnifiedSettlementBatch(params: {
+  collectionEntry?: TripCollectionDoc;
+  settlementEntry?: SettlementDoc;
+}): Promise<void> {
+  const { collectionEntry, settlementEntry } = params;
+  if (!collectionEntry && !settlementEntry) return;
+
+  const cached = loadLocalCache();
+  const nextCollections = collectionEntry
+    ? [{ ...collectionEntry, docType: "collection" as const }, ...cached.collections]
+    : cached.collections;
+  const nextSettlements = settlementEntry
+    ? [{ ...settlementEntry, docType: "settlement" as const }, ...cached.settlements]
+    : cached.settlements;
+
+  saveLocalCache({
+    ...cached,
+    collections: nextCollections,
+    settlements: nextSettlements
+  });
+  emitCurrentLocalState();
+
+  if (!db) return;
+  quotaWrites += (collectionEntry ? 1 : 0) + (settlementEntry ? 1 : 0);
+  try {
+    const batch = writeBatch(db);
+    if (collectionEntry) {
+      const cleanCol = { ...collectionEntry, docType: "collection" as const };
+      delete cleanCol.pendingSync;
+      batch.set(doc(db, COLLECTION_NAME, cleanCol.id), stripUndefined(cleanCol as unknown as Record<string, unknown>));
+    }
+    if (settlementEntry) {
+      const cleanStl = { ...settlementEntry, docType: "settlement" as const };
+      delete cleanStl.pendingSync;
+      batch.set(doc(db, COLLECTION_NAME, cleanStl.id), stripUndefined(cleanStl as unknown as Record<string, unknown>));
+    }
+    await batch.commit();
+    lastCloudWriteError = false;
+  } catch (err) {
+    lastCloudWriteError = true;
+    console.warn("[SpitiDB] Unified settlement batch deferred (saved locally):", err);
+  } finally {
+    emitCurrentLocalState();
+  }
 }
 
 export async function removeCollectionPayment(id: string): Promise<void> {

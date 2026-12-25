@@ -22,6 +22,7 @@ import {
   Utensils,
   Wallet
 } from "lucide-react";
+import { getLocalDateStr } from "../lib/access";
 import type { Member } from "../types/trip";
 
 type KitSection = "packing" | "route" | "sos";
@@ -75,7 +76,7 @@ const DEFAULT_PACKING_ITEMS: PackingItem[] = [
   { id: "m4", cat: "meds", label: "Combiflam / Ibuprofen (Body Pain)" },
   { id: "m5", cat: "meds", label: "ORS / Electral Packets (8–10x)" },
   { id: "m6", cat: "meds", label: "Digene / Pan-40 (Acidity / Heavy Food)" },
-  { id: "m7", cat: "meds", label: "Norflox-TZ + Loperamide (Stomach)" },
+  { id: "m7", cat: "meds", label: "ORS + Clinician-Advised Gut Meds" },
   { id: "m8", cat: "meds", label: "Otrivin Nasal Spray + Strepsils (Dry Air)" },
   { id: "m9", cat: "meds", label: "Band-Aids, Blister Tape & Volini Spray" },
   { id: "m10", cat: "meds", label: "Pulse Oximeter (Group SpO2 Check)" },
@@ -309,7 +310,7 @@ const EMERGENCY_NUMBERS = [
   { label: "HP Police / SOS", num: "112" },
   { label: "Ambulance", num: "108" },
   { label: "Kaza CHC Hospital", num: "01906222244" },
-  { label: "Reckong Peo Hospital", num: "01786222244" },
+  { label: "Reckong Peo Hospital", num: "01786222319" },
   { label: "Spiti Disaster Helpline", num: "1077" }
 ];
 
@@ -348,24 +349,27 @@ export function TripKitTab({
   const [copiedSos, setCopiedSos] = useState(false);
 
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateStr();
   const healthKey = `spiti_health_${currentUserId}_${todayKey}`;
-  const [waterMl, setWaterMl] = useState<number>(() => {
+  const [waterMl, setWaterMl] = useState<number>(0);
+  const [spo2, setSpo2] = useState<string>("");
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem(healthKey);
-      return raw ? (JSON.parse(raw).waterMl ?? 0) : 0;
+      if (raw) {
+        const parsed = JSON.parse(raw) as { waterMl?: number; spo2?: string };
+        setWaterMl(parsed.waterMl ?? 0);
+        setSpo2(parsed.spo2 ?? "");
+      } else {
+        setWaterMl(0);
+        setSpo2("");
+      }
     } catch {
-      return 0;
+      setWaterMl(0);
+      setSpo2("");
     }
-  });
-  const [spo2, setSpo2] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem(healthKey);
-      return raw ? (JSON.parse(raw).spo2 ?? "") : "";
-    } catch {
-      return "";
-    }
-  });
+  }, [healthKey]);
 
   function saveHealth(nextWater: number, nextSpo2: string) {
     setWaterMl(nextWater);
@@ -975,10 +979,10 @@ export function TripKitTab({
                 const spo2Status = !hasSpo2
                   ? null
                   : spo2Num >= 90
-                  ? { label: "Normal", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" }
+                  ? { label: "≥90% • Watch symptoms", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" }
                   : spo2Num >= 80
-                  ? { label: "Hydrate + Rest", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-300" }
-                  : { label: "Low! O2 + Descend", cls: "bg-rose-500/20 text-rose-600 dark:text-rose-300" };
+                  ? { label: "80–89% • Check AMS signs", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-300" }
+                  : { label: "<80% • Seek O2 & help", cls: "bg-rose-500/20 text-rose-600 dark:text-rose-300" };
                 const waterPct = Math.min(100, Math.round((waterMl / 3500) * 100));
 
                 return (
@@ -1063,17 +1067,17 @@ export function TripKitTab({
               <div className={`rounded-2xl border p-3 ${isDark ? "border-rose-500/30 bg-rose-500/10" : "border-rose-300 bg-rose-50"}`}>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-300">
                   <Stethoscope className="h-4 w-4 shrink-0" />
-                  <span>Severe AMS / SpO2 &lt; 75% (Emergency!)</span>
+                  <span>Emergency Signs (Any SpO2 — Descend Immediately!)</span>
                 </div>
                 <p className={`mt-1 text-[11px] ${isDark ? "text-rose-100/90" : "text-rose-950"}`}>
-                  Alert Team Captain immediately! Use <strong>24×7 Vehicle Oxygen Cylinder</strong> and <strong>DESCEND at once</strong> (Kaza → Tabo/Peo). Never sleep higher with severe symptoms.
+                  <strong>Confusion, loss of coordination (stumbling), or breathlessness at rest</strong> (or SpO2 &lt; 80%) = medical emergency. Alert Team Captain, use <strong>24×7 Oxygen</strong>, and <strong>DESCEND at once</strong>.
                 </p>
               </div>
 
               <div className={`rounded-2xl border p-3 text-[11px] ${cardBg}`}>
-                <div className="font-bold text-cyan-600 dark:text-cyan-400">Quick Symptom Meds</div>
+                <div className="font-bold text-cyan-600 dark:text-cyan-400">Quick Symptom Guidance</div>
                 <p className={`mt-1 ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                  <strong>Ka Loops Vomiting:</strong> Avomine 30m before drive • <strong>Loose Motion:</strong> Norflox-TZ + ORS • <strong>Dry Nose Bleed:</strong> Otrivin / Vaseline inside nostrils.
+                  <strong>Ka Loops Nausea:</strong> Avomine 30m before drive • <strong>Loose Stools:</strong> Prioritize ORS hydration (seek clinician advice before antibiotics) • <strong>Dry Nose:</strong> Vaseline / saline spray.
                 </p>
               </div>
             </div>
